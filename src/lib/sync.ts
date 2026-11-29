@@ -148,10 +148,25 @@ export async function evictBook(id: string): Promise<boolean> {
   return true;
 }
 
-/** Which books are on this device right now, for the Office's storage page. */
-export async function onDeviceBooks(): Promise<Set<string>> {
+/** Which books are on this device right now, and how much room each takes. */
+export async function onDeviceBooks(): Promise<Map<string, number>> {
   const keys = await idb.blobKeys().catch(() => [] as IDBValidKey[]);
-  return new Set(keys.filter((k): k is string => typeof k === "string" && k.startsWith("file:")).map(k => k.slice(5)));
+  const out = new Map<string, number>();
+  for (const k of keys) {
+    if (typeof k !== "string" || !k.startsWith("file:")) continue;
+    const blob = await idb.getBlob(k).catch(() => undefined);
+    if (blob) out.set(k.slice(5), blob.size);
+  }
+  return out;
+}
+
+/**
+ * Brings a book back from Reserve Storage without opening it, so a shelf can be made ready for a
+ * journey. Returns false when there is nothing to fetch it from.
+ */
+export async function restoreBook(id: string, onProgress?: (f: number) => void): Promise<boolean> {
+  const blob = await bookFile(id, onProgress);
+  return !!blob;
 }
 
 let localVersion = 0;

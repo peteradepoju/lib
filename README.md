@@ -62,8 +62,12 @@ The Lecture Room is open too. When you could not read the day's pages, Lima teac
 a part at a time, with a question at the end of each, and you can stop her to ask anything. Being
 taught the reading counts as having done it.
 
-Next are the Print Room, Scanning and Reserve Storage. See [docs/PLAN.md](docs/PLAN.md) for the
-whole plan.
+The Print Room takes a few pages out of a book — the real pages, kept whole, or just the words off
+them — and will set out everything you marked in it. Scanning photographs a page, has Lima read it,
+and puts it on the shelves as something you can read, search and ask her about. Reserve Storage
+shows what the library takes up here and lets a book go back to your Drive without leaving the shelf.
+
+Next are the Workshop and the Study. See [docs/PLAN.md](docs/PLAN.md) for the whole plan.
 
 ## Run it
 

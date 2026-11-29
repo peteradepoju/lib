@@ -115,7 +115,9 @@ const tSubs = new Set<() => void>();
 const tEmit = () => { toasts = [...toasts]; tSubs.forEach(f => f()); };
 let seq = 0;
 
-export function toast(text: string, o: { sub?: string; kind?: Toast["kind"]; ms?: number; action?: Toast["action"] } = {}) {
+/** The second argument may be the smaller line under the message, or the full set of options. */
+export function toast(text: string, opts: string | { sub?: string; kind?: Toast["kind"]; ms?: number; action?: Toast["action"] } = {}) {
+  const o = typeof opts === "string" ? { sub: opts } : opts;
   const id = ++seq;
   toasts.push({ id, text, sub: o.sub, kind: o.kind ?? "info", action: o.action });
   tEmit();

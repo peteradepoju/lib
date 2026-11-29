@@ -92,7 +92,8 @@
 @layer components {
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
-  .eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  /* Always a line of its own: it labels the thing under it, never sits beside it. */
+  .eyebrow { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
   .tabular { font-variant-numeric: tabular-nums; }
   .field {
     width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; outline: none;
@@ -164,3 +165,22 @@ body[data-room="reading"] { background: var(--bg); }
 
 /* Nothing but the page. */
 body[data-room="reading"] nav { display: none; }
+
+/* ── The Print Room ──────────────────────────────────────────────────────── */
+
+/* What goes on paper: the sheet alone, set for reading rather than for a screen. */
+.sheet { max-width: 46rem; margin-inline: auto; }
+.sheet h1 { font-size: 1.6rem; }
+.sheet .passage { font-family: var(--font-display); font-size: 1.05rem; line-height: 1.6; }
+
+@media print {
+  body[data-print="sheet"] > *:not(.printing) { display: none !important; }
+  body[data-print="sheet"] .printing { position: static; }
+  body[data-print="sheet"] .printing .no-print { display: none !important; }
+  body[data-print="sheet"] .sheet {
+    max-width: none; margin: 0;
+    color: #111 !important; background: #fff !important;
+  }
+  body[data-print="sheet"] .sheet .passage { break-inside: avoid; }
+  body[data-print="sheet"] .sheet .mark { border-left: 3px solid #999; padding-left: .6em; }
+}

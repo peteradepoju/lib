@@ -168,6 +168,8 @@ export interface AskOptions {
   /** Lima's standing instructions for this kind of question. */
   system?: string;
   maxTokens?: number;
+  /** Pictures to look at, as base64 without the data: prefix. Used by Scanning. */
+  images?: { mime: string; data: string }[];
 }
 
 /**
@@ -220,8 +222,12 @@ export async function ask(prompt: string, opts: AskOptions = {}): Promise<string
 const safeJson = (s?: string) => { try { return JSON.parse(s ?? "{}"); } catch { return {}; } };
 
 async function once(key: string, model: string, prompt: string, opts: AskOptions, fetcher: typeof fetch): Promise<string> {
+  const parts: ({ text: string } | { inline_data: { mime_type: string; data: string } })[] = [
+    ...(opts.images ?? []).map(i => ({ inline_data: { mime_type: i.mime, data: i.data } })),
+    { text: prompt },
+  ];
   const body = {
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    contents: [{ role: "user", parts }],
     ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
     generationConfig: { temperature: 0.4, maxOutputTokens: opts.maxTokens ?? 1400 },
   };

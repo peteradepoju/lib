@@ -17,11 +17,8 @@ function Soon({ title, sub, what }: { title: string; sub: string; what: string }
   );
 }
 
-export const PrintRoom = () => <Soon title="Print Room" sub="Pages, chapters and highlights" what="Choose a page range, a chapter, or your highlights from a book, and get a clean PDF to print or keep. Phase 7." />;
-export const Scanning = () => <Soon title="Scanning" sub="Bring paper in" what="Photograph a page or drop in a file; it is straightened, read with OCR, and filed in the library as something you can read, highlight and search. Phase 7." />;
 export const Workshop = () => <Soon title="Workshop" sub="32 tools for PDFs" what="Merge, split, organise, rotate, crop, number, watermark, compress, protect, unlock, repair, sign, redact, compare, OCR, convert to and from Word, Excel, PowerPoint, JPG, Markdown and PDF/A — on books already on your shelves or on files you drop in. Phase 9." />;
 export const Study = () => <Soon title="Study" sub="Word, Excel and PowerPoint" what="Read and edit .docx, .xlsx and .pptx, with a real formula engine for spreadsheets. They become catalogued items like books, searchable by Lima. Phase 10." />;
-export const Reserve = () => <Soon title="Reserve Storage" sub="Kept back, not lost" what="Books you are not reading now stay in your Drive but come off this device to free space. The shelf still shows them; opening one fetches it again. Phase 7." />;
 
 export function Office() {
   const s = useSettings();

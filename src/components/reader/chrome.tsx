@@ -6,7 +6,8 @@ import { Link } from "react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Book } from "../../lib/model";
 import { toggleBookmark } from "../../lib/reading";
-import { bookFile } from "../../lib/sync";
+import { download } from "../../lib/download";
+import { bookFile, safeName } from "../../lib/sync";
 import { cn, toast } from "../ui";
 import type { PageTheme } from "./pdf-page";
 
@@ -120,7 +121,7 @@ export function ReaderChrome({ book, page, total, onGo, theme, setTheme, panel, 
           <Maximize size={14} />
         </Icon>
         {book.format !== "paper" && (
-          <Icon label="Download the file" className="hidden sm:grid" on={() => void download(book)}><Download size={14} /></Icon>
+          <Icon label="Download the file" className="hidden sm:grid" on={() => void downloadBook(book)}><Download size={14} /></Icon>
         )}
       </header>
 
@@ -198,14 +199,10 @@ function Bookmarks({ book, onGo }: { book: Book; onGo: (n: number) => void }) {
   );
 }
 
-async function download(book: Book) {
+async function downloadBook(book: Book) {
   try {
     const blob = await bookFile(book.id);
     if (!blob) { toast.error("That file isn't on this device, and Drive isn't reachable."); return; }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${book.title}.${book.format === "scan" ? "pdf" : book.format}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    download(blob, `${safeName(book.title)}.${book.format === "scan" ? "pdf" : book.format}`);
   } catch { toast.error("Couldn't fetch that file"); }
 }
