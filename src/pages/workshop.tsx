@@ -16,6 +16,7 @@ const ACCEPT: Record<string, string> = {
   pdfs: "application/pdf,.pdf",
   images: "image/*",
   office: ".docx,.xlsx,.pptx",
+  html: "text/html,.html,.htm",
 };
 
 /** The Workshop: the bench, and everything on it. */
@@ -186,7 +187,10 @@ function Bench({ tool, onBack }: { tool: Tool; onBack: () => void }) {
         <>
           <SectionTitle>Settings</SectionTitle>
           <Card className="mb-5 divide-y divide-border">
-            {shown.map(o => <Field key={o.id} option={o} value={options[o.id] ?? o.value} onChange={v => setOptions(s => ({ ...s, [o.id]: v }))} />)}
+            {shown.map(o => (
+              <Field key={o.id} option={o} value={options[o.id] ?? o.value} file={files[0]}
+                onChange={v => setOptions(s => ({ ...s, [o.id]: v }))} />
+            ))}
           </Card>
         </>
       )}
@@ -231,7 +235,10 @@ function Bench({ tool, onBack }: { tool: Tool; onBack: () => void }) {
   );
 }
 
-function Field({ option, value, onChange }: { option: Option; value: string; onChange: (v: string) => void }) {
+function Field({ option, value, onChange, file }: { option: Option; value: string; onChange: (v: string) => void; file?: InFile }) {
+  if (option.kind === "signature") return <SignaturePad label={option.label} value={value} onChange={onChange} />;
+  if (option.kind === "form") return <FormFields label={option.label} value={value} onChange={onChange} file={file} />;
+  if (option.kind === "file") return <PickPicture label={option.label} value={value} onChange={onChange} />;
   return (
     <label className="block px-4 py-3">
       <span className="eyebrow">{option.label}</span>
@@ -255,5 +262,161 @@ function Field({ option, value, onChange }: { option: Option; value: string; onC
       )}
       {option.hint && <span className="mt-1 block text-[11.5px] text-faint">{option.hint}</span>}
     </label>
+  );
+}
+
+/** Somewhere to sign: draw with a finger or a mouse, or type it and have it set in a hand. */
+function SignaturePad({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef(false);
+  const [typed, setTyped] = useState("");
+
+  const clear = () => {
+    const c = canvas.current;
+    if (!c) return;
+    c.getContext("2d")!.clearRect(0, 0, c.width, c.height);
+    onChange("");
+    setTyped("");
+  };
+
+  const at = (e: React.PointerEvent) => {
+    const c = canvas.current!;
+    const box = c.getBoundingClientRect();
+    return { x: ((e.clientX - box.left) / box.width) * c.width, y: ((e.clientY - box.top) / box.height) * c.height };
+  };
+
+  const keep = () => { const c = canvas.current; if (c) onChange(c.toDataURL("image/png")); };
+
+  const setType = (text: string) => {
+    setTyped(text);
+    const c = canvas.current;
+    if (!c) return;
+    const ctx = c.getContext("2d")!;
+    ctx.clearRect(0, 0, c.width, c.height);
+    if (!text.trim()) { onChange(""); return; }
+    ctx.fillStyle = "#111";
+    ctx.font = `48px "Cormorant Garamond", Georgia, serif`;
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 24, c.height / 2);
+    onChange(c.toDataURL("image/png"));
+  };
+
+  return (
+    <div className="px-4 py-3">
+      <span className="eyebrow">{label}</span>
+      <canvas ref={canvas} width={640} height={160} aria-label="Sign here"
+        className="mt-1 block w-full max-w-sm cursor-crosshair touch-none rounded-lg border border-dashed border-border-strong bg-surface"
+        onPointerDown={e => {
+          drawing.current = true;
+          (e.target as HTMLCanvasElement).setPointerCapture(e.pointerId);
+          const ctx = canvas.current!.getContext("2d")!;
+          const { x, y } = at(e);
+          ctx.beginPath(); ctx.moveTo(x, y);
+          ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.strokeStyle = "#111";
+        }}
+        onPointerMove={e => {
+          if (!drawing.current) return;
+          const ctx = canvas.current!.getContext("2d")!;
+          const { x, y } = at(e);
+          ctx.lineTo(x, y); ctx.stroke();
+        }}
+        onPointerUp={() => { drawing.current = false; keep(); }}
+        onPointerLeave={() => { if (drawing.current) { drawing.current = false; keep(); } }} />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input value={typed} onChange={e => setType(e.target.value)} placeholder="…or type your name"
+          aria-label="Type your signature" className="field h-8 max-w-48 py-0 text-[13px]" />
+        <Button size="sm" variant="ghost" onClick={clear}>Clear</Button>
+        {value && <span className="flex items-center gap-1 text-[12px] text-success"><Check size={12} /> ready</span>}
+      </div>
+    </div>
+  );
+}
+
+/** A picture to put on the page. */
+function PickPicture({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="px-4 py-3">
+      <span className="eyebrow">{label}</span>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={() => input.current?.click()}><FileUp size={13} /> Choose a picture</Button>
+        {value && <img src={value} alt="" className="h-10 rounded border border-border" />}
+        {value && <Button size="sm" variant="ghost" onClick={() => onChange("")}>Remove</Button>}
+      </div>
+      <input ref={input} type="file" accept="image/*" hidden aria-label={label}
+        onChange={e => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          const r = new FileReader();
+          r.onload = () => onChange(String(r.result));
+          r.readAsDataURL(f);
+        }} />
+    </div>
+  );
+}
+
+/** Whatever form the chosen PDF turns out to hold, with a box for each of its fields. */
+function FormFields({ label, value, onChange, file }: { label: string; value: string; onChange: (v: string) => void; file?: InFile }) {
+  const [fields, setFields] = useState<{ name: string; kind: string; choices?: string[] }[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const answers: Record<string, string> = useMemo(() => { try { return JSON.parse(value || "{}"); } catch { return {}; } }, [value]);
+
+  useEffect(() => {
+    let alive = true;
+    setFields(null); setProblem(null);
+    if (!file) return;
+    void (async () => {
+      try {
+        // instanceof, not constructor.name: class names do not survive minification.
+        const { PDFCheckBox, PDFDocument, PDFDropdown, PDFRadioGroup } = await import("@cantoo/pdf-lib");
+        const doc = await PDFDocument.load(await file.blob.arrayBuffer(), { ignoreEncryption: true });
+        const found = doc.getForm().getFields().map(f => {
+          const kind = f instanceof PDFCheckBox ? "check"
+            : f instanceof PDFDropdown ? "choose"
+            : f instanceof PDFRadioGroup ? "choose"
+            : "text";
+          const base = { name: f.getName(), kind };
+          try {
+            if (f instanceof PDFDropdown || f instanceof PDFRadioGroup) return { ...base, choices: f.getOptions() };
+          } catch { /* a field that will not say its options is still a field */ }
+          return base;
+        });
+        if (alive) { setFields(found); if (!found.length) setProblem("There is no form in this document."); }
+      } catch (e) { if (alive) setProblem((e as Error).message); }
+    })();
+    return () => { alive = false; };
+  }, [file]);
+
+  const set = (name: string, v: string) => onChange(JSON.stringify({ ...answers, [name]: v }));
+
+  return (
+    <div className="px-4 py-3">
+      <span className="eyebrow">{label}</span>
+      {!file ? <p className="mt-1 text-[12.5px] text-muted">Choose a PDF above and its fields appear here.</p>
+        : problem ? <p className="mt-1 text-[12.5px] text-muted">{problem}</p>
+        : !fields ? <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-muted"><Loader2 size={12} className="animate-spin" /> Looking for a form…</p>
+        : (
+          <div className="mt-2 space-y-2">
+            {fields.map(f => (
+              <label key={f.name} className="flex flex-wrap items-center gap-2 text-[13px]">
+                <span className="min-w-32 flex-1 truncate text-muted" title={f.name}>{f.name}</span>
+                {f.kind === "check" ? (
+                  <input type="checkbox" checked={answers[f.name] === "on"} aria-label={f.name}
+                    onChange={e => set(f.name, e.target.checked ? "on" : "off")} className="size-4" />
+                ) : f.choices?.length ? (
+                  <select value={answers[f.name] ?? ""} aria-label={f.name} onChange={e => set(f.name, e.target.value)} className="field h-8 max-w-48 py-0 text-[13px]">
+                    <option value="">—</option>
+                    {f.choices.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                ) : (
+                  <input value={answers[f.name] ?? ""} aria-label={f.name} onChange={e => set(f.name, e.target.value)}
+                    className="field h-8 max-w-48 py-0 text-[13px]" />
+                )}
+              </label>
+            ))}
+          </div>
+        )}
+    </div>
   );
 }

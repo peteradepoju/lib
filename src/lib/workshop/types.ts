@@ -15,12 +15,16 @@ export const GROUPS: [Group, string, string][] = [
 ];
 
 /** What a tool will take in. */
-export type Accepts = "pdf" | "pdfs" | "images" | "office";
+export type Accepts = "pdf" | "pdfs" | "images" | "office" | "html";
 
 export interface Option {
   id: string;
   label: string;
-  kind: "text" | "number" | "select" | "toggle" | "pages";
+  /**
+   * The last three are drawn by the runner rather than being a plain box: a pad to sign on, a
+   * picture to choose, and the fields of whatever form the chosen PDF turns out to hold.
+   */
+  kind: "text" | "number" | "select" | "toggle" | "pages" | "signature" | "file" | "form";
   /** For select. */
   choices?: [string, string][];
   placeholder?: string;

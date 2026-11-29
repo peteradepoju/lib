@@ -52,7 +52,7 @@ export async function extractPages(book: Book, pages: number[]): Promise<Blob> {
   const blob = await bookFile(book.id);
   if (!blob) throw new PrintError("This book's file isn't on this device, and Drive isn't reachable.");
 
-  const { PDFDocument } = await import("pdf-lib");
+  const { PDFDocument } = await import("@cantoo/pdf-lib");
   const source = await PDFDocument.load(await blob.arrayBuffer(), { ignoreEncryption: true });
   const out = await PDFDocument.create();
   const wanted = pages.filter(n => n >= 1 && n <= source.getPageCount()).map(n => n - 1);

@@ -79,7 +79,7 @@ export async function readPage(blob: Blob, signal?: AbortSignal): Promise<string
 /** The scanned pages, bound into one PDF, each picture a page of its own. */
 export async function bindToPdf(sheets: Sheet[], title: string): Promise<Blob> {
   if (!sheets.length) throw new ScanError("There are no pages to bind.");
-  const { PDFDocument } = await import("pdf-lib");
+  const { PDFDocument } = await import("@cantoo/pdf-lib");
   const doc = await PDFDocument.create();
   for (const sheet of sheets) {
     const bytes = new Uint8Array(await sheet.blob.arrayBuffer());

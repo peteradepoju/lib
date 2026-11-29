@@ -1,4 +1,4 @@
-import type { PDFDocument, PDFPage } from "pdf-lib";
+import type { PDFDocument, PDFPage } from "@cantoo/pdf-lib";
 import { openPdf } from "../books/pdf";
 import { parseRange } from "../print";
 import { ToolError } from "./types";
@@ -7,7 +7,7 @@ import { ToolError } from "./types";
 // out of a book is the page, not a picture of it — the words in it are still words.
 
 export async function lib() {
-  return import("pdf-lib");
+  return import("@cantoo/pdf-lib");
 }
 
 /** Opens a PDF for working on. */

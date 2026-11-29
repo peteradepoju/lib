@@ -5,6 +5,8 @@ import {
 } from "lucide-react";
 import { named, ToolError, type Tool } from "./types";
 import { load, pagesOf, picturesToPdf, renderPages, save, take, turn } from "./pdf-ops";
+import { boxesForTerm, place, stampImage, type Box, type Corner } from "./draw";
+import { compareAsMarkdown, comparePages } from "./compare";
 import { size } from "../format";
 import { describeRange } from "../print";
 
@@ -20,7 +22,7 @@ export const TOOLS: Tool[] = [
     blurb: "Several PDFs into one, in the order you put them.",
     async run({ files, progress }) {
       if (files.length < 2) throw new ToolError("Choose at least two PDFs to merge.");
-      const { PDFDocument } = await import("pdf-lib");
+      const { PDFDocument } = await import("@cantoo/pdf-lib");
       const out = await PDFDocument.create();
       for (const [i, f] of files.entries()) {
         const doc = await load(f.blob, f.name);
@@ -117,7 +119,7 @@ export const TOOLS: Tool[] = [
       { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
     ],
     async run({ files, options }) {
-      const { degrees: Degrees } = await import("pdf-lib");
+      const { degrees: Degrees } = await import("@cantoo/pdf-lib");
       const doc = await load(files[0].blob, files[0].name);
       const chosen = new Set(pagesOf(doc, options.pages));
       const by = Number(options.degrees) || 90;
@@ -282,7 +284,7 @@ export const TOOLS: Tool[] = [
       { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
     ],
     async run({ files, options }) {
-      const { StandardFonts, rgb } = await import("pdf-lib");
+      const { StandardFonts, rgb } = await import("@cantoo/pdf-lib");
       const doc = await load(files[0].blob, files[0].name);
       const font = await doc.embedFont(StandardFonts.Helvetica);
       const chosen = new Set(pagesOf(doc, options.pages));
@@ -317,7 +319,7 @@ export const TOOLS: Tool[] = [
       { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
     ],
     async run({ files, options }) {
-      const { StandardFonts, degrees, rgb } = await import("pdf-lib");
+      const { StandardFonts, degrees, rgb } = await import("@cantoo/pdf-lib");
       const text = options.text.trim();
       if (!text) throw new ToolError("Type what the watermark should say.");
       const doc = await load(files[0].blob, files[0].name);
@@ -341,26 +343,409 @@ export const TOOLS: Tool[] = [
     },
   },
 
-  // ── Still to come ───────────────────────────────────────────────────────
-  { id: "edit-pdf", name: "Edit PDF", group: "edit", icon: PenLine, accepts: "pdf", blurb: "Add text, pictures and shapes onto a page.", soon: "Next, with the Workshop's second half." },
-  { id: "forms", name: "PDF Forms", group: "edit", icon: Shapes, accepts: "pdf", blurb: "Fill a form in, and fix the answers in place.", soon: "Next, with the Workshop's second half." },
-  { id: "compare", name: "Compare PDF", group: "edit", icon: ArrowLeftRight, accepts: "pdfs", many: true, blurb: "What changed between two versions.", soon: "Next, with the Workshop's second half." },
-  { id: "sign", name: "Sign PDF", group: "secure", icon: PenLine, accepts: "pdf", blurb: "Draw or type a signature and put it on the page.", soon: "Next, with the Workshop's second half." },
-  { id: "redact", name: "Redact PDF", group: "secure", icon: Droplet, accepts: "pdf", blurb: "Take words out for good, not just cover them over.", soon: "Next, with the Workshop's second half." },
-  { id: "protect", name: "Protect PDF", group: "secure", icon: Lock, accepts: "pdf", blurb: "Lock a PDF with a password.", soon: "Needs an encryption engine in the browser; coming with the Workshop's second half." },
-  { id: "unlock", name: "Unlock PDF", group: "secure", icon: LockOpen, accepts: "pdf", blurb: "Take the password off one you can already open.", soon: "Needs an encryption engine in the browser; coming with the Workshop's second half." },
-  { id: "ocr", name: "OCR PDF", group: "lima", icon: ScanText, accepts: "pdf", blurb: "Read the words off a scanned PDF so it can be searched.", soon: "Scanning already does this for pages you photograph. Doing it to a PDF you already have comes next." },
-  { id: "summarise", name: "AI Summarizer", group: "lima", icon: Sparkles, accepts: "pdf", blurb: "What a document says, in a few lines.", soon: "Lima does this for a book on your shelves today. For any PDF, next." },
-  { id: "translate", name: "Translate PDF", group: "lima", icon: Languages, accepts: "pdf", blurb: "A document in another language.", soon: "Next, with the Workshop's second half." },
-  { id: "html-to-pdf", name: "HTML to PDF", group: "convert", icon: FileCode2, accepts: "pdf", blurb: "A web page as a PDF.", soon: "Works on an HTML file, or a page whose server allows it to be read. Coming next." },
-  { id: "pdf-to-pdfa", name: "PDF to PDF/A", group: "convert", icon: FileType2, accepts: "pdf", blurb: "The form of PDF meant for keeping.", soon: "Fonts and the right metadata can be written here; a compliance certificate cannot. Coming next, with that said plainly." },
+  // ── Secure ──────────────────────────────────────────────────────────────
+  {
+    id: "protect", name: "Protect PDF", group: "secure", icon: Lock, accepts: "pdf",
+    blurb: "Lock a PDF with a password.",
+    limit: "The lock is real AES encryption written into the file, done here on your device. Nobody else is given the password, which also means nobody can give it back to you if you forget it.",
+    options: [
+      { id: "password", label: "Password to open it", kind: "text", value: "", placeholder: "Choose a password" },
+      { id: "owner", label: "A second password for changing it", kind: "text", value: "", placeholder: "Optional", hint: "Leave empty and the first one does both." },
+    ],
+    async run({ files, options }) {
+      const password = options.password.trim();
+      if (password.length < 4) throw new ToolError("Choose a password of at least four characters.");
+      const doc = await load(files[0].blob, files[0].name);
+      doc.encrypt({ userPassword: password, ownerPassword: options.owner.trim() || password });
+      return {
+        files: [{ name: named(files[0].name, "locked"), blob: await save(doc) }],
+        message: "Locked. It will ask for that password before it opens — here, and anywhere else.",
+      };
+    },
+  },
+  {
+    id: "unlock", name: "Unlock PDF", group: "secure", icon: LockOpen, accepts: "pdf",
+    blurb: "Take the password off one you can already open.",
+    limit: "You have to know the password. This takes a lock off a document that is yours, it does not get past one that is not.",
+    options: [{ id: "password", label: "Its password", kind: "text", value: "", placeholder: "The password it asks for" }],
+    async run({ files, options }) {
+      const { PDFDocument } = await import("@cantoo/pdf-lib");
+      let doc;
+      try {
+        doc = await PDFDocument.load(await files[0].blob.arrayBuffer(), { password: options.password.trim() });
+      } catch {
+        throw new ToolError(options.password.trim()
+          ? "That password was not accepted. Check it and try again."
+          : "This one needs its password. Type it above.");
+      }
+      const out = await take(doc, doc.getPageIndices());
+      return { files: [{ name: named(files[0].name, "unlocked"), blob: await save(out) }], message: "Unlocked. It opens with no password now." };
+    },
+  },
+  {
+    id: "sign", name: "Sign PDF", group: "secure", icon: PenLine, accepts: "pdf",
+    blurb: "Put a signature on the page.",
+    limit: "A signature you can see, as a pen on paper leaves. It is not a cryptographic signature, so it proves nothing about who put it there — which is also true of most signatures on most documents.",
+    options: [
+      { id: "signature", label: "Your signature", kind: "signature", value: "" },
+      { id: "where", label: "Where", kind: "select", value: "bottom-right",
+        choices: [["bottom-right", "bottom right"], ["bottom-left", "bottom left"], ["top-right", "top right"], ["top-left", "top left"], ["centre", "the middle"]] },
+      { id: "width", label: "How wide, as a share of the page", kind: "select", value: "0.3",
+        choices: [["0.2", "small"], ["0.3", "middling"], ["0.45", "large"]] },
+      { id: "pages", label: "Pages", kind: "pages", value: "", hint: "Leave empty for the last page only." },
+    ],
+    async run({ files, options }) {
+      if (!options.signature) throw new ToolError("Draw or type your signature first.");
+      const doc = await load(files[0].blob, files[0].name);
+      const pages = options.pages.trim() ? pagesOf(doc, options.pages) : [doc.getPageCount() - 1];
+      const blob = await (await fetch(options.signature)).blob();
+      await stampImage(doc, blob, pages, options.where as Corner, Number(options.width) || 0.3);
+      return { files: [{ name: named(files[0].name, "signed"), blob: await save(doc) }], message: `Signed on ${pages.length} page${pages.length === 1 ? "" : "s"}.` };
+    },
+  },
+  {
+    id: "redact", name: "Redact PDF", group: "secure", icon: Droplet, accepts: "pdf",
+    blurb: "Take words out for good, not just cover them over.",
+    limit: "The pages that held the words are drawn afresh as pictures with the words gone, so nothing is left underneath to be copied out or found by searching. That means those pages stop being selectable text — which is the price of actually removing something.",
+    options: [
+      { id: "terms", label: "Words to take out", kind: "text", value: "", placeholder: "a name, an address, a number",
+        hint: "Separate several with commas. Upper and lower case are treated the same." },
+    ],
+    async run({ files, options, progress }) {
+      const terms = options.terms.split(",").map(t => t.trim()).filter(Boolean);
+      if (!terms.length) throw new ToolError("Type at least one word to take out.");
+      const { openPdf } = await import("../books/pdf");
+      const { pdf, close } = await openPdf(await files[0].blob.arrayBuffer());
+      let boxes: Box[] = [];
+      try {
+        for (let n = 1; n <= pdf.numPages; n++) {
+          const page = await pdf.getPage(n);
+          const content = await page.getTextContent();
+          const height = page.getViewport({ scale: 1 }).height;
+          for (const term of terms) boxes.push(...boxesForTerm(content.items as never[], height, term, n));
+          progress(n, pdf.numPages, "looking");
+        }
+      } finally { void close(); }
+      if (!boxes.length) throw new ToolError("None of those words are in this document. A scanned page has no words to find until Lima has read it.");
+
+      // Cover them, then draw those pages again as pictures so nothing survives underneath.
+      const { rgb } = await import("@cantoo/pdf-lib");
+      const doc = await load(files[0].blob, files[0].name);
+      const touched = [...new Set(boxes.map(b => b.page))].sort((a, b) => a - b);
+      const all = doc.getPages();
+      for (const box of boxes) {
+        const page = all[box.page - 1];
+        if (page) page.drawRectangle({ x: box.x, y: box.y, width: box.width, height: box.height, color: rgb(0, 0, 0) });
+      }
+      const covered = await save(doc);
+      const pictures = await renderPages(covered, { width: 1700, quality: 0.9, pages: touched },
+        (done, total) => progress(done, total, "redrawing"));
+
+      const flattened = await load(covered, files[0].name);
+      const { PDFDocument } = await import("@cantoo/pdf-lib");
+      const out = await PDFDocument.create();
+      for (let i = 0; i < flattened.getPageCount(); i++) {
+        const picture = pictures.find(p => p.page === i + 1);
+        if (picture) {
+          const image = await out.embedJpg(new Uint8Array(await picture.blob.arrayBuffer()));
+          const page = out.addPage([image.width, image.height]);
+          page.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
+        } else {
+          const [copied] = await out.copyPages(flattened, [i]);
+          out.addPage(copied);
+        }
+      }
+      return {
+        files: [{ name: named(files[0].name, "redacted"), blob: await save(out) }],
+        message: `${boxes.length} found and taken out, across ${touched.length} page${touched.length === 1 ? "" : "s"}.`,
+      };
+    },
+  },
+
+  // ── Edit ────────────────────────────────────────────────────────────────
+  {
+    id: "edit-pdf", name: "Edit PDF", group: "edit", icon: PenLine, accepts: "pdf",
+    blurb: "Put words or a picture onto a page.",
+    limit: "This adds to a page. Changing words that are already there is not something a PDF allows — the Study's PDF to Word is the way round that.",
+    options: [
+      { id: "what", label: "Add", kind: "select", value: "text", choices: [["text", "words"], ["image", "a picture"]] },
+      { id: "text", label: "What it should say", kind: "text", value: "", placeholder: "Your words", when: ["what", "text"] },
+      { id: "image", label: "The picture", kind: "file", value: "", when: ["what", "image"] },
+      { id: "where", label: "Where", kind: "select", value: "top-left",
+        choices: [["top-left", "top left"], ["top-right", "top right"], ["bottom-left", "bottom left"], ["bottom-right", "bottom right"], ["centre", "the middle"]] },
+      { id: "size", label: "Size", kind: "number", value: "14", min: 6, max: 96, when: ["what", "text"] },
+      { id: "width", label: "How wide, as a share of the page", kind: "select", value: "0.3", when: ["what", "image"],
+        choices: [["0.2", "small"], ["0.3", "middling"], ["0.5", "large"], ["0.9", "nearly the page"]] },
+      { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
+    ],
+    async run({ files, options }) {
+      const doc = await load(files[0].blob, files[0].name);
+      const pages = pagesOf(doc, options.pages);
+      if (options.what === "image") {
+        if (!options.image) throw new ToolError("Choose a picture to put on the page.");
+        const blob = await (await fetch(options.image)).blob();
+        await stampImage(doc, blob, pages, options.where as Corner, Number(options.width) || 0.3);
+      } else {
+        const text = options.text.trim();
+        if (!text) throw new ToolError("Type what it should say.");
+        const { StandardFonts, rgb } = await import("@cantoo/pdf-lib");
+        const font = await doc.embedFont(StandardFonts.Helvetica);
+        const size = Math.max(6, Number(options.size) || 14);
+        const all = doc.getPages();
+        for (const index of pages) {
+          const page = all[index];
+          if (!page) continue;
+          const w = font.widthOfTextAtSize(text, size);
+          const { x, y } = place(page, options.where as Corner, w, size);
+          page.drawText(text, { x, y, size, font, color: rgb(0.1, 0.1, 0.1) });
+        }
+      }
+      return { files: [{ name: named(files[0].name, "edited"), blob: await save(doc) }], message: `${pages.length} page${pages.length === 1 ? "" : "s"} changed.` };
+    },
+  },
+  {
+    id: "forms", name: "PDF Forms", group: "edit", icon: Shapes, accepts: "pdf",
+    blurb: "Fill a form in, and fix the answers in place.",
+    limit: "Forms built the modern way (AcroForm) can be read and filled. The older XFA kind, which a few government forms still use, cannot be.",
+    options: [
+      { id: "fields", label: "The form", kind: "form", value: "" },
+      { id: "flatten", label: "Fix the answers in place", kind: "toggle", value: "on",
+        hint: "On, the answers become part of the page and cannot be changed. Off, it stays a form." },
+    ],
+    async run({ files, options }) {
+      const doc = await load(files[0].blob, files[0].name);
+      const form = doc.getForm();
+      const fields = form.getFields();
+      if (!fields.length) throw new ToolError("There is no form in this document. If it is an older XFA form, lib cannot read it.");
+      // instanceof, not constructor.name: a minified build renames every class, and the names
+      // would stop matching the moment this left development.
+      const { PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFTextField } = await import("@cantoo/pdf-lib");
+      let answers: Record<string, string> = {};
+      try { answers = JSON.parse(options.fields || "{}"); } catch { answers = {}; }
+      let filled = 0;
+      for (const field of fields) {
+        const value = answers[field.getName()];
+        if (value === undefined || value === "") continue;
+        try {
+          if (field instanceof PDFTextField) { field.setText(value); filled++; }
+          else if (field instanceof PDFCheckBox) { if (value === "on") field.check(); else field.uncheck(); filled++; }
+          else if (field instanceof PDFDropdown) { field.select(value); filled++; }
+          else if (field instanceof PDFRadioGroup) { field.select(value); filled++; }
+        } catch { /* a field that will not take that answer is left as it was */ }
+      }
+      if (options.flatten === "on") form.flatten();
+      return {
+        files: [{ name: named(files[0].name, options.flatten === "on" ? "filled in" : "filled"), blob: await save(doc) }],
+        message: `${filled} of ${fields.length} fields filled${options.flatten === "on" ? ", and fixed in place" : ""}.`,
+      };
+    },
+  },
+  {
+    id: "compare", name: "Compare PDF", group: "edit", icon: ArrowLeftRight, accepts: "pdfs", many: true,
+    blurb: "What changed between two versions.",
+    limit: "Words, not layout: this compares what the two documents say, not how they look. A scanned page has no words to compare until Lima has read it.",
+    async run({ files, progress }) {
+      if (files.length !== 2) throw new ToolError("Choose exactly two PDFs: the older one first.");
+      const { openPdf, pageText } = await import("../books/pdf");
+      const read = async (blob: Blob, which: number) => {
+        const { pdf, close } = await openPdf(await blob.arrayBuffer());
+        try {
+          const pages: string[] = [];
+          for (let n = 1; n <= pdf.numPages; n++) {
+            pages.push(await pageText(pdf, n));
+            progress(n, pdf.numPages, which === 0 ? "reading the first" : "reading the second");
+          }
+          return pages;
+        } finally { void close(); }
+      };
+      const before = await read(files[0].blob, 0);
+      const after = await read(files[1].blob, 1);
+      const result = comparePages(before, after);
+      const markdown = compareAsMarkdown(result, [files[0].name, files[1].name]);
+      return {
+        files: [{ name: "What changed.md", blob: new Blob([markdown], { type: "text/markdown" }) }],
+        message: result.pages.length
+          ? `${result.added} words added, ${result.removed} removed, across ${result.pages.length} page${result.pages.length === 1 ? "" : "s"}.`
+          : "The two say the same thing.",
+      };
+    },
+  },
+
+  // ── Convert ─────────────────────────────────────────────────────────────
+  {
+    id: "pdf-to-pdfa", name: "PDF to PDF/A", group: "convert", icon: FileType2, accepts: "pdf",
+    blurb: "The form of PDF meant for keeping.",
+    limit: "This writes the metadata and the colour marker PDF/A asks for, and embeds the fonts it can. It cannot promise a validator will pass it — a document whose own fonts are missing cannot be made conformant by anything that does not have them either. Treat it as PDF/A-flavoured rather than certified.",
+    options: [
+      { id: "level", label: "Flavour", kind: "select", value: "2b", choices: [["1b", "PDF/A-1b"], ["2b", "PDF/A-2b"], ["3b", "PDF/A-3b"]] },
+      { id: "title", label: "Title", kind: "text", value: "", placeholder: "Left as it is if empty" },
+    ],
+    async run({ files, options }) {
+      const doc = await load(files[0].blob, files[0].name);
+      const title = options.title.trim() || doc.getTitle() || files[0].name.replace(/\.pdf$/i, "");
+      doc.setTitle(title);
+      doc.setCreationDate(doc.getCreationDate() ?? new Date());
+      doc.setModificationDate(new Date());
+      const part = options.level[0];
+      const conformance = options.level[1].toUpperCase();
+      const xmp = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">
+   <pdfaid:part>${part}</pdfaid:part>
+   <pdfaid:conformance>${conformance}</pdfaid:conformance>
+  </rdf:Description>
+  <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">
+   <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${title.replace(/[<>&]/g, "")}</rdf:li></rdf:Alt></dc:title>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>`;
+      const { PDFName, PDFRawStream } = await import("@cantoo/pdf-lib");
+      const stream = PDFRawStream.of(
+        doc.context.obj({ Type: "Metadata", Subtype: "XML", Length: xmp.length }),
+        new TextEncoder().encode(xmp),
+      );
+      doc.catalog.set(PDFName.of("Metadata"), doc.context.register(stream));
+      return {
+        files: [{ name: named(files[0].name, `PDF-A-${options.level}`), blob: await save(doc) }],
+        message: `Marked as PDF/A-${options.level}. Check it with a validator before trusting it to an archive.`,
+      };
+    },
+  },
+  {
+    id: "html-to-pdf", name: "HTML to PDF", group: "convert", icon: FileCode2, accepts: "html",
+    blurb: "A web page, as it looks, into a PDF.",
+    limit: "An HTML file you have, laid out by your own browser and sent to its print window — where “Save as PDF” gives you the file. A page still on the internet cannot be fetched from here unless its server allows it, which most do not.",
+    options: [],
+    async run({ files }) {
+      const html = await files[0].blob.text();
+      if (!html.trim()) throw new ToolError("That file has nothing in it.");
+      const frame = document.createElement("iframe");
+      frame.setAttribute("sandbox", "allow-same-origin allow-modals");
+      frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff;z-index:60";
+      document.body.append(frame);
+      const doc = frame.contentDocument!;
+      doc.open();
+      // Scripts are stripped: this is somebody else's file, and it is only here to be looked at.
+      doc.write(html.replace(/<script[\s\S]*?<\/script>/gi, ""));
+      doc.close();
+      await new Promise(r => setTimeout(r, 400));
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+      await new Promise(r => setTimeout(r, 800));
+      frame.remove();
+      return { files: [], message: "Sent to your browser's print window. Choose “Save as PDF” there to keep it as a file." };
+    },
+  },
+
+  // ── With Lima ───────────────────────────────────────────────────────────
+  {
+    id: "ocr", name: "OCR PDF", group: "lima", icon: ScanText, accepts: "pdf",
+    blurb: "Read the words off a scanned PDF.",
+    limit: "Each page is drawn as a picture and shown to Lima, on your own key. The words come back as a file beside the PDF; the PDF itself is unchanged, because putting an invisible layer of text behind a scan is a poor bargain when the reading can be wrong.",
+    options: [{ id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT }],
+    async run({ files, options, progress, signal }) {
+      const { readPage } = await import("../scan");
+      const doc = await load(files[0].blob, files[0].name);
+      const chosen = pagesOf(doc, options.pages).map(i => i + 1);
+      const pictures = await renderPages(files[0].blob, { width: 1700, quality: 0.9, pages: chosen },
+        (done, total) => progress(done, total, "drawing the pages"));
+      const parts: string[] = [];
+      for (const [i, picture] of pictures.entries()) {
+        progress(i + 1, pictures.length, `reading page ${picture.page}`);
+        const text = await readPage(picture.blob, signal);
+        parts.push(`[page ${picture.page}]\n${text || "(nothing readable on this page)"}`);
+      }
+      const all = parts.join("\n\n");
+      return {
+        files: [{ name: named(files[0].name, "read", "txt"), blob: new Blob([all], { type: "text/plain" }) }],
+        message: `${pictures.length} page${pictures.length === 1 ? "" : "s"} read.`,
+      };
+    },
+  },
+  {
+    id: "summarise", name: "AI Summarizer", group: "lima", icon: Sparkles, accepts: "pdf",
+    blurb: "What a document says, in a few lines.",
+    limit: "Lima reads the words in the document, not a picture of them. A scan needs OCR first.",
+    options: [
+      { id: "how", label: "How much", kind: "select", value: "short",
+        choices: [["short", "a few lines"], ["full", "a page, section by section"]] },
+      { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
+    ],
+    async run({ files, options, progress, signal }) {
+      const { ask } = await import("../gemini");
+      const { openPdf, pageText } = await import("../books/pdf");
+      const doc = await load(files[0].blob, files[0].name);
+      const chosen = pagesOf(doc, options.pages).map(i => i + 1);
+      const { pdf, close } = await openPdf(await files[0].blob.arrayBuffer());
+      let text = "";
+      try {
+        for (const [i, n] of chosen.entries()) {
+          text += (await pageText(pdf, n)) + "\n\n";
+          progress(i + 1, chosen.length, "reading");
+          if (text.length > 60_000) break;
+        }
+      } finally { void close(); }
+      if (text.trim().length < 50) throw new ToolError("There are no words in this document to sum up. If it is a scan, use OCR first.");
+      const answer = await ask(
+        `This is ${files[0].name}.\n\n${text.slice(0, 60_000)}\n\n` +
+        (options.how === "full"
+          ? "Sum it up section by section, a short paragraph each, then a line on what it is for."
+          : "Sum it up in four or five sentences: what it is, what it says, and what it is for."),
+        { system: "You are Lima, a library assistant. Work only from the document given. Say plainly when it does not say something. No preamble.", signal, maxTokens: 1600 },
+      );
+      return {
+        files: [{ name: named(files[0].name, "summary", "md"), blob: new Blob([answer], { type: "text/markdown" }) }],
+        message: answer.split(/\s+/).length + " words.",
+      };
+    },
+  },
+  {
+    id: "translate", name: "Translate PDF", group: "lima", icon: Languages, accepts: "pdf",
+    blurb: "A document in another language.",
+    limit: "The words come back translated, as a document of their own. They are not put back onto the original pages: a translation is rarely the same length as what it came from, and forcing it into the old layout breaks the layout.",
+    options: [
+      { id: "into", label: "Into", kind: "text", value: "French", placeholder: "French, Yoruba, Mandarin…" },
+      { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
+    ],
+    async run({ files, options, progress, signal }) {
+      const into = options.into.trim();
+      if (!into) throw new ToolError("Say which language to put it into.");
+      const { ask } = await import("../gemini");
+      const { openPdf, pageText } = await import("../books/pdf");
+      const doc = await load(files[0].blob, files[0].name);
+      const chosen = pagesOf(doc, options.pages).map(i => i + 1);
+      const { pdf, close } = await openPdf(await files[0].blob.arrayBuffer());
+      const out: string[] = [];
+      try {
+        for (const [i, n] of chosen.entries()) {
+          const text = (await pageText(pdf, n)).trim();
+          progress(i + 1, chosen.length, `page ${n}`);
+          if (!text) continue;
+          const done = await ask(
+            `Put this into ${into}. Give back the translation and nothing else — no notes, no preamble, no explanation. Keep the paragraph breaks.\n\n${text.slice(0, 12_000)}`,
+            { system: "You translate faithfully and plainly, keeping the register of the original.", signal, maxTokens: 3000 },
+          );
+          out.push(`[page ${n}]\n${done.trim()}`);
+        }
+      } finally { void close(); }
+      if (!out.length) throw new ToolError("There are no words in those pages to translate. If it is a scan, use OCR first.");
+      return {
+        files: [{ name: named(files[0].name, into, "txt"), blob: new Blob([out.join("\n\n")], { type: "text/plain" }) }],
+        message: `${out.length} page${out.length === 1 ? "" : "s"} put into ${into}.`,
+      };
+    },
+  },
+
+  // ── Still with the Study ────────────────────────────────────────────────
   { id: "pdf-to-word", name: "PDF to Word", group: "convert", icon: FileText, accepts: "pdf", blurb: "A PDF as a .docx you can edit.", soon: "With the Study, where the Office formats are handled." },
   { id: "word-to-pdf", name: "Word to PDF", group: "convert", icon: FileText, accepts: "office", blurb: "A .docx as a PDF.", soon: "With the Study." },
   { id: "pdf-to-excel", name: "PDF to Excel", group: "convert", icon: FileSpreadsheet, accepts: "pdf", blurb: "Tables out of a PDF into a spreadsheet.", soon: "With the Study." },
   { id: "excel-to-pdf", name: "Excel to PDF", group: "convert", icon: FileSpreadsheet, accepts: "office", blurb: "A spreadsheet as a PDF.", soon: "With the Study." },
   { id: "pdf-to-powerpoint", name: "PDF to PowerPoint", group: "convert", icon: Presentation, accepts: "pdf", blurb: "A PDF as slides.", soon: "With the Study." },
   { id: "powerpoint-to-pdf", name: "PowerPoint to PDF", group: "convert", icon: Presentation, accepts: "office", blurb: "Slides as a PDF.", soon: "With the Study." },
-  { id: "scan-to-pdf", name: "Scan to PDF", group: "convert", icon: ScanText, accepts: "images", many: true, blurb: "Photograph pages into a PDF.", soon: "Already built — it has a room of its own, under Scanning." },
+  { id: "scan-to-pdf", name: "Scan to PDF", group: "convert", icon: ScanText, accepts: "images", many: true, blurb: "Photograph pages into a PDF.", soon: "Already built \u2014 it has a room of its own, under Scanning." },
 ];
 
 interface TextItem { str: string; transform: number[]; height?: number; hasEOL?: boolean }

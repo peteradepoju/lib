@@ -72,13 +72,15 @@ and taking the library out — a backup that merges rather than overwrites when 
 your highlights as Markdown, your catalogue as a spreadsheet. It works with no connection at all:
 the shelves, your place, and any book already on the device.
 
-The Workshop is open, with the first fourteen of its tools working: merge, split, extract, remove,
-reorder, rotate, crop, compress, repair, PDF to JPG, JPG to PDF, PDF to Markdown, page numbers and
-watermark. Every one of iLovePDF's thirty-two is on the bench; the rest say plainly what they are
-waiting for. Nothing leaves the device.
+The Workshop is open, with twenty-six of its thirty-three tools working: merging, splitting,
+extracting, removing, reordering, rotating, cropping, compressing, repairing, PDF to JPG and back,
+PDF to Markdown, page numbers, watermarks, real password protection and unlocking, signing,
+redaction that actually removes the words, editing, forms, comparison, PDF/A, HTML to PDF, and —
+on your own Gemini key — OCR, summaries and translation. Every one of iLovePDF's thirty-two is on
+the bench. Nothing leaves the device except what you ask Lima to read.
 
-Still to come: the Workshop's second half, and the Study (Word, Excel and PowerPoint). See
-[docs/PLAN.md](docs/PLAN.md) for the whole plan.
+The seven still to come are the six Office conversions, which belong with the Study (Word, Excel
+and PowerPoint). See [docs/PLAN.md](docs/PLAN.md) for the whole plan.
 
 ## Run it
 
