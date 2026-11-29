@@ -18,7 +18,9 @@ interface Sel { rects: Map<number, [number, number, number, number][]>; texts: M
  */
 export function PdfReader({ book, pdf, theme, setTheme, onPage, panel, setPanel, quiet, openAt }: {
   book: Book; pdf: PDFDocumentProxy; theme: PageTheme; setTheme: (t: PageTheme) => void;
-  onPage: (n: number) => void; panel: Panel | null; setPanel: (p: Panel | null) => void; quiet: boolean;
+  /** The page you are on, and whether that is the end of the book. */
+  onPage: (n: number, atEnd: boolean) => void;
+  panel: Panel | null; setPanel: (p: Panel | null) => void; quiet: boolean;
   /** Where to open: a page asked for in the address, else where you stopped. */
   openAt: number;
 }) {
@@ -121,7 +123,7 @@ export function PdfReader({ book, pdf, theme, setTheme, onPage, panel, setPanel,
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (tops[mid] <= y) lo = mid; else hi = mid - 1; }
     const p = lo + 1;
     setPage(p);
-    onPage(p);
+    onPage(p, p >= N);
     anchorRef.current = { page: p, frac: (el.scrollTop + 8 - tops[p - 1]) / Math.max(1, tops[p] - tops[p - 1]) };
     const top = el.scrollTop - el.clientHeight, bottom = el.scrollTop + el.clientHeight * 2;
     const next = new Set<number>();

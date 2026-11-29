@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { localDay, type Book } from "./model";
 import {
   addPdfHighlight, addTextHighlight, highlightsFor, logReading, markFinished,
-  duration, readDays, readingStreak, saveProgress, secondsByDay, setHighlightNote, toggleBookmark,
+  duration, pruneOldRecords, readDays, readingStreak, saveProgress, secondsByDay, setHighlightNote, toggleBookmark,
 } from "./reading";
 import { DEVICE, _reset, all, create, get } from "./store";
 
@@ -145,5 +145,26 @@ describe("how long is said in words", () => {
     expect(duration(90)).toBe("2 min");
     expect(duration(3600)).toBe("1h 0m");
     expect(duration(5400)).toBe("1h 30m");
+  });
+});
+
+describe("keeping the record small", () => {
+  it("drops old days' picks but keeps recent ones", () => {
+    create("daily", { id: dayBefore(200), bookId: "b1", from: 1, to: 5, kind: "start" });
+    create("daily", { id: dayBefore(2), bookId: "b1", from: 1, to: 5, kind: "start" });
+    pruneOldRecords();
+    expect(all("daily").map(p => p.id)).toEqual([dayBefore(2)]);
+  });
+
+  it("keeps the reading log far longer, because the year's numbers come from it", () => {
+    create("readingLog", { id: "a", bookId: "b1", day: dayBefore(200), seconds: 60, pages: 1 });
+    create("readingLog", { id: "b", bookId: "b1", day: dayBefore(500), seconds: 60, pages: 1 });
+    pruneOldRecords();
+    expect(all("readingLog").map(r => r.id)).toEqual(["a"]);
+  });
+
+  it("leaves a library that is already tidy alone", () => {
+    create("daily", { id: dayBefore(1), bookId: "b1", from: 1, to: 5, kind: "start" });
+    expect(pruneOldRecords()).toBe(0);
   });
 });

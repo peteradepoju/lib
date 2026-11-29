@@ -25,7 +25,9 @@ interface Sel { ch: number; p: number; from: number; to: number; text: string; x
 
 export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel, quiet, openAt }: {
   book: Book; doc: BookDoc; theme: PageTheme; setTheme: (t: PageTheme) => void;
-  onPage: (n: number) => void; panel: Panel | null; setPanel: (p: Panel | null) => void; quiet: boolean;
+  /** The page you are on, and whether that is the end of the book. */
+  onPage: (n: number, atEnd: boolean) => void;
+  panel: Panel | null; setPanel: (p: Panel | null) => void; quiet: boolean;
   /** Where to open: a page asked for in the address, else where you stopped. */
   openAt: number;
 }) {
@@ -76,7 +78,13 @@ export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel
     const words = wordsBefore[ch] + within * (wordsBefore[ch + 1] - wordsBefore[ch]);
     return Math.max(1, Math.min(total, Math.round((words / totalWords) * total) + 1));
   }, [ch, leafPage, leafCount, wordsBefore, totalWords, total]);
-  useEffect(() => { onPage(pageNow); }, [pageNow, onPage]);
+  /**
+   * The last page of the last chapter, said plainly. The page number is worked out from how many
+   * words are behind you and rounded, so it can stop a page short of the total — a short final
+   * chapter would then never offer to finish the book.
+   */
+  const atEnd = ch >= chapters.length - 1 && leafPage >= leafCount - 1;
+  useEffect(() => { onPage(pageNow, atEnd); }, [pageNow, atEnd, onPage]);
 
   useEffect(() => {
     const el = viewport.current;

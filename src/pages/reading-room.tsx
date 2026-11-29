@@ -1,4 +1,4 @@
-import { BookOpen, Volume2, VolumeX } from "lucide-react";
+import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { progressOf } from "../lib/actions";
@@ -129,24 +129,3 @@ function Ambience() {
   );
 }
 
-/** Shown on the Catalogue: the quickest way back into whatever you were reading. */
-export function ContinueReading() {
-  const books = useColl("books");
-  const last = books
-    .filter(b => b.lastReadAt && b.shelf === "active" && b.format !== "paper")
-    .sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0))[0];
-  if (!last) return null;
-  const pct = Math.round(progressOf(last) * 100);
-  return (
-    <Card className="mb-5 flex items-center gap-3 p-3">
-      <div className="w-10 shrink-0"><Cover book={last} /></div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[13.5px] font-medium">{last.title}</p>
-        <p className="text-[12px] text-muted">Page {last.page}{last.pages ? ` of ${last.pages}` : ""} · {pct}%</p>
-      </div>
-      <Link to={`/read/${last.id}`}>
-        <Button variant="primary"><BookOpen size={14} /> Continue</Button>
-      </Link>
-    </Card>
-  );
-}

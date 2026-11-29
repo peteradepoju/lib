@@ -13,6 +13,9 @@ export function saveProgress(bookId: string, page: number) {
     lastReadAt: Date.now(),
     ...(b.startedAt ? {} : { startedAt: Date.now() }),
   });
+  // Written now rather than on the usual short delay: closing the tab is exactly when this
+  // matters, and a quarter of a second is long enough to lose your place.
+  void flush();
 }
 
 /**
@@ -124,3 +127,42 @@ export function markFinished(bookId: string) {
 }
 
 export const isFinished = (b: Book) => b.shelf === "finished";
+
+// ── Keeping the record small ───────────────────────────────────────────────
+
+/** How long each kind of record is worth keeping. */
+const KEEP_DAILY_DAYS = 60;
+const KEEP_LOG_DAYS = 400;
+const KEEP_LECTURE_DAYS = 60;
+
+const daysAgo = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return localDay(d);
+};
+
+/**
+ * Drops records that have nothing left to say. Every device downloads every other device's copy
+ * of all this, so a day's pick kept for ever is a file that only ever grows. The reading log is
+ * kept far longer, because the heatmap and the year's totals are drawn from it.
+ *
+ * Returns how many records went, which is only of interest to the tests.
+ */
+export function pruneOldRecords(): number {
+  const dailyCutoff = daysAgo(KEEP_DAILY_DAYS);
+  const logCutoff = daysAgo(KEEP_LOG_DAYS);
+  const lectureCutoff = Date.now() - KEEP_LECTURE_DAYS * 86400_000;
+  let gone = 0;
+
+  for (const pick of all("daily")) {
+    if (pick.id < dailyCutoff) { remove("daily", pick.id); gone++; }
+  }
+  for (const row of all("readingLog")) {
+    if (row.day < logCutoff) { remove("readingLog", row.id); gone++; }
+  }
+  for (const turn of all("lectures")) {
+    if (turn.at < lectureCutoff) { remove("lectures", turn.id); gone++; }
+  }
+  if (gone) void flush();
+  return gone;
+}

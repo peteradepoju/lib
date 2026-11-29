@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App";
 import { flush, loadStore } from "./lib/store";
+import { pruneOldRecords } from "./lib/reading";
 import { startSync } from "./lib/sync";
 import { applyTheme } from "./lib/theme";
 
@@ -17,7 +18,11 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => appl
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
 
-void loadStore().then(() => { startSync(); });
+void loadStore().then(() => {
+  // Old days' picks and reading records go before the first sync, so they are not uploaded again.
+  pruneOldRecords();
+  startSync();
+});
 addEventListener("pagehide", () => { void flush(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void flush(); });
 

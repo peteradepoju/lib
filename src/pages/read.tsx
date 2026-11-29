@@ -152,11 +152,11 @@ function Session({ book, loaded, quiet, startPage }: { book: Book; loaded: Loade
   const latest = useRef(page);
   const total = loaded.kind === "pdf" ? loaded.pdf.numPages : (book.pages ?? 1);
 
-  const onPage = useCallback((n: number) => {
+  const onPage = useCallback((n: number, reachedEnd: boolean) => {
     setPage(n);
     latest.current = n;
     visited.current.add(n);
-    setAtEnd(n >= total && total > 1);
+    setAtEnd(reachedEnd && total > 1);
   }, [total]);
 
   // Your place is saved a moment after you settle, and again when you leave.

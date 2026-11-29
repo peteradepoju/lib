@@ -56,7 +56,7 @@ export function useDailyReading() {
     if (next) put("daily", day, { from: next.from, to: next.to, kind: next.kind });
   }, [stored, book, log, day, s.pagesPerDay]);
 
-  const streak = useMemo(() => readingStreak(readDays(), day), [log, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const streak = useMemo(() => readingStreak(readDays(), day), [log, day]);
   const done = !!stored && readingDone(stored, book, pagesToday);
 
   /** Another book for today. Only offered when there is another one to move to. */

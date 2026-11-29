@@ -14,9 +14,9 @@ export function ReadingStats() {
   const s = useSettings();
   const year = new Date().getFullYear();
 
-  const activity = useMemo(() => dailyActivity(), [log]); // eslint-disable-line react-hooks/exhaustive-deps
+  const activity = useMemo(() => dailyActivity(), [log]);
   const byDay = useMemo(() => new Map([...activity].map(([d, a]) => [d, a.seconds] as const)), [activity]);
-  const streak = useMemo(() => readingStreak(readDays()), [log]); // eslint-disable-line react-hooks/exhaustive-deps
+  const streak = useMemo(() => readingStreak(readDays()), [log]);
 
   const sumDays = (days: number) => {
     let total = 0;

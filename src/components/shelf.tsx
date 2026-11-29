@@ -32,6 +32,7 @@ export function Shelf({ books, onDetails }: { books: Book[]; onDetails: (b: Book
             {row.map(b => (
               <div key={b.id} className="group relative flex flex-col justify-end">
                 <Link to={`/read/${b.id}`} title={b.title}
+                  aria-label={b.author ? `Read ${b.title} by ${b.author}` : `Read ${b.title}`}
                   onClick={e => { if (b.format === "paper") { e.preventDefault(); onDetails(b); } }}
                   className="block transition-transform duration-200 group-hover:-translate-y-1.5">
                   <Cover book={b} />
@@ -73,7 +74,8 @@ export function Grid({ books, onDetails, showRating }: { books: Book[]; onDetail
   return (
     <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7">
       {books.map(b => (
-        <button key={b.id} onClick={() => onDetails(b)} className="group text-left">
+        <button key={b.id} onClick={() => onDetails(b)} className="group text-left"
+          aria-label={b.author ? `${b.title} by ${b.author}` : b.title}>
           <Cover book={b} className="transition group-hover:-translate-y-1" />
           <p className="mt-1.5 line-clamp-2 text-[12px] font-medium leading-tight">{b.title}</p>
           {b.author && <p className="truncate text-[11px] text-muted">{b.author}</p>}
