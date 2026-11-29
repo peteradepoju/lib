@@ -12,7 +12,11 @@ const files = [];
     else files.push(relative(dist, p).split("\\").join("/"));
   }
 })(dist);
+// pdf.js ships hundreds of character maps and font files. Precaching them would download a few
+// megabytes before the app even opens, and almost none are ever needed, so they are fetched on
+// demand instead and kept by the service worker's runtime cache once used.
 const keep = files.filter(f => !/^(sw\.js|404\.html)$/.test(f) && !f.endsWith(".map") && !/\.(woff|ttf|eot)$/.test(f)
+  && !f.startsWith("pdfjs/")
   && !(f.includes("cyrillic") || f.includes("greek") || f.includes("vietnamese")));
 const version = Date.now().toString(36);
 const sw = readFileSync("scripts/sw.template.js", "utf8")

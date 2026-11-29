@@ -18,13 +18,14 @@ export interface Book {
   pages?: number;
   /** A small JPEG data URL, drawn from page 1 or the EPUB's own cover. */
   cover?: string;
-  /** Sections are yours to name and nest; a book sits in one (or none, which means Unshelved). */
+  /** Sections are yours to name and nest; a book sits in one. "" or absent means Unshelved. */
   sectionId?: string;
   shelf: Shelf;
   /** Order on the shelf. Smaller sorts first, so a new book goes to the front. */
   position: number;
   page: number;
   bookmarks: number[];
+  /** 1 to 5. 0 means unrated: see put() on why cleared fields are empty rather than undefined. */
   rating?: number;
   tags: string[];
   review?: string;
@@ -34,6 +35,7 @@ export interface Book {
   indexed?: boolean;
   addedAt: number;
   startedAt?: number;
+  /** 0 means not finished. */
   finishedAt?: number;
   lastReadAt?: number;
   /** Set when the file has been evicted to Reserve Storage: it stays in Drive, not on this device. */

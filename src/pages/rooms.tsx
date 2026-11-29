@@ -1,54 +1,11 @@
 import { Link } from "react-router";
-import { BookOpen, Cloud, FolderTree } from "lucide-react";
+import { BookOpen, FolderTree } from "lucide-react";
 import { Button, Card, Empty, PageTitle, SectionTitle } from "../components/ui";
-import { ROOMS } from "../components/shell";
-import { useColl, useSettings } from "../lib/store";
+import { useSettings } from "../lib/store";
 import { connect, useGoogle } from "../lib/google";
 
-// The rooms, as they stand at the end of phase 1: the building is up, the shelves are not yet
-// stocked. Each page says what it will do, so the shape of the app is visible while it is built.
-
-export function Catalogue() {
-  const books = useColl("books");
-  const sections = useColl("sections");
-  const g = useGoogle();
-  return (
-    <>
-      <PageTitle sub={books.length ? `${books.length} book${books.length === 1 ? "" : "s"} · ${sections.length} section${sections.length === 1 ? "" : "s"}` : "Your shelves"}>
-        Catalogue
-      </PageTitle>
-      {!g.account && (
-        <Card className="mb-5 flex flex-wrap items-center gap-3 p-4">
-          <Cloud size={18} className="shrink-0 text-accent" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[13.5px] font-medium">Your library lives in your own Drive</p>
-            <p className="mt-0.5 text-[12.5px] text-muted">Books go into a <span className="font-mono text-[11.5px]">Library</span> folder you can open yourself. Until you connect, everything is kept on this device.</p>
-          </div>
-          <Button variant="primary" onClick={() => void connect()} disabled={g.busy}>{g.busy ? "Connecting…" : "Connect Drive"}</Button>
-        </Card>
-      )}
-      <Empty title="The shelves are being built" hint="Phase 2 brings the bookshelf, your own sections, and adding PDFs and EPUBs. The foundation underneath — your Drive, this device's copy, and sync between them — is already working.">
-        <Link to="/office"><Button>Open the Office</Button></Link>
-      </Empty>
-      <div className="mt-8">
-        <SectionTitle>The building</SectionTitle>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {ROOMS.filter(r => r.to !== "/catalogue").map(r => (
-            <Link key={r.to} to={r.to}>
-              <Card className="flex items-center gap-3 p-4 transition hover:border-border-strong">
-                <r.icon size={17} className="shrink-0 text-accent" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px] font-medium">{r.label}</p>
-                  <p className="truncate text-[12.5px] text-muted">{r.hint}</p>
-                </div>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </>
-  );
-}
+// The rooms that are not open yet. Each says what it will do and when, so the shape of the
+// building is visible while it is built.
 
 function Soon({ title, sub, what }: { title: string; sub: string; what: string }) {
   return (

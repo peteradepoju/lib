@@ -41,9 +41,13 @@ device, which is also what makes them readable offline.
 
 ## Where it is
 
-Phase 1 is done: the building stands, the Drive and device layers work, and sync runs between them.
-The shelves are being stocked next. See [docs/PLAN.md](docs/PLAN.md) for the whole plan and what each
-phase delivers.
+Phases 1 and 2 are done. The building stands, your Drive and this device are in step, and the
+shelves hold books: add a PDF or an EPUB (or drop one on the page), arrange them in sections you
+name and nest yourself, move them between On the shelf, Reserve and Finished, rate them and say what
+you thought. Covers are drawn from the book itself.
+
+The reader is next, which is the point at which you can actually read in here. See
+[docs/PLAN.md](docs/PLAN.md) for the whole plan and what each phase delivers.
 
 ## Run it
 

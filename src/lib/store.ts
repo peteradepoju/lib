@@ -82,7 +82,14 @@ export function getAny<C extends CollName>(coll: C, id: string): Collections[C] 
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-/** Writes only the fields that differ. Returns the previous values of those fields, for undo. */
+/**
+ * Writes only the fields that differ. Returns the previous values of those fields, for undo.
+ *
+ * `undefined` means "leave this field alone", not "clear it": there is nothing to stamp, so an
+ * undefined value can never win a merge against another device's older value. To CLEAR a field,
+ * write its empty value instead — "" for text, 0 for a count or a time — which carries a stamp
+ * and so travels between devices like any other edit.
+ */
 export function put<C extends CollName>(coll: C, id: string, patch: Partial<Collections[C]>, opts: { stamp?: string; local?: boolean } = {}): Partial<Collections[C]> {
   const c = data[coll] ?? {};
   const rec = c[id];

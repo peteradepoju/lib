@@ -46,8 +46,8 @@ no server).
 
 | # | Phase | Delivers |
 | --- | --- | --- |
-| 1 | **Foundation** | SPA skeleton, Pages workflow, design system, Google sign-in, Drive client, IndexedDB, CRDT store, sync, the rooms as navigation |
-| 2 | Catalogue | Books, sections, shelves, covers, PDF/EPUB import, the bookshelf |
+| 1 | Foundation ✅ | SPA skeleton, Pages workflow, design system, Google sign-in, Drive client, IndexedDB, CRDT store, sync, the rooms as navigation |
+| 2 | Catalogue ✅ | Books, sections, shelves, covers, PDF/EPUB import, the bookshelf |
 | 3 | Reader + Reading Room | Both engines, highlights, bookmarks, in-book search, themes, read aloud |
 | 4 | Daily reading + stats | The rotation, streak, heatmap, yearly goal |
 | 5 | Lima | Key setup, page-level help, then the index and catalogue-wide search |

@@ -19,9 +19,12 @@ self.addEventListener("fetch", e => {
     e.respondWith(fetch(e.request).then(r => (r.ok || r.status === 404 ? r : Promise.reject())).catch(() => caches.match(BASE + "index.html")));
     return;
   }
-  // Built files have their content in their name: the saved copy is always right.
+  // Built files have their content in their name, so the saved copy is always right. pdf.js's
+  // character maps and fonts are not precached (there are hundreds); they are kept the first time
+  // a book actually needs one, which is what makes that book open offline afterwards.
+  const keepable = url.pathname.includes("/assets/") || url.pathname.includes("/pdfjs/");
   e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => {
-    if (r.ok && url.pathname.includes("/assets/")) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+    if (r.ok && keepable) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return r;
   })));
 });

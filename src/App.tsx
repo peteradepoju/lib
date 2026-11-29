@@ -1,7 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { Shell } from "./components/shell";
 import { ConfirmProvider, Toaster } from "./components/ui";
-import { Catalogue, LectureRoom, Lima, Office, PrintRoom, ReadingRoom, Reserve, Scanning, Study, Workshop } from "./pages/rooms";
+import { LectureRoom, Lima, Office, PrintRoom, ReadingRoom, Reserve, Scanning, Study, Workshop } from "./pages/rooms";
+import { Catalogue } from "./pages/catalogue";
 
 export default function App() {
   return (
