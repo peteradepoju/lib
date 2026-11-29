@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>lib — Privacy</title>
+<style>
+  body { max-width: 42rem; margin: 0 auto; padding: 3rem 1.25rem 6rem; background: #F6F2E9; color: #1C1813;
+         font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1, h2 { font-family: Palatino, Georgia, serif; font-weight: 500; }
+  h1 { font-size: 2rem; margin-bottom: .25rem; }
+  h2 { font-size: 1.15rem; margin-top: 2rem; }
+  p, li { color: #3A342B; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: .9em; }
+  a { color: #7C4A2A; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #14110E; color: #EDE6D8; } p, li { color: #C9C0AF; } a { color: #C98A5E; }
+  }
+</style>
+</head>
+<body>
+<h1>Privacy</h1>
+<p><strong>lib has no server and no database.</strong> It is a set of static files served by GitHub
+Pages. Nothing you do in it is sent to us, because there is no "us" to send it to.</p>
+
+<h2>Where your library lives</h2>
+<p>Your books, your place in them, your highlights, notes and bookmarks are stored in two places,
+both yours:</p>
+<ul>
+  <li><strong>This device</strong>, in the browser's own storage, so lib opens instantly and works
+  offline.</li>
+  <li><strong>Your Google Drive</strong>, in a folder called <code>Library</code> that you can open,
+  read and delete yourself.</li>
+</ul>
+
+<h2>What lib can see in your Drive</h2>
+<p>lib asks only for the <code>drive.file</code> permission, which lets an app see <em>only the files
+it created itself</em>. It cannot read the rest of your Drive. If you also turn on reading reminders,
+it asks for permission to create its own calendar — it cannot read your other calendars.</p>
+
+<h2>Google sign-in</h2>
+<p>Signing in happens in your browser, directly with Google. The access token Google returns is kept
+on your device and expires after about an hour. Your email address and name are stored on the device
+so lib can show which account is connected. None of it reaches anyone else.</p>
+
+<h2>Lima and your AI key</h2>
+<p>Lima, the library assistant, runs on a Google Gemini key that you provide. The key is stored on
+your device and is sent only to Google, directly from your browser, when you ask Lima something. The
+text sent is the part of the book you asked about. Nobody else sees the key or the text.</p>
+
+<h2>What is never collected</h2>
+<p>There is no analytics, no tracking, no advertising, no cookies for tracking, and no third-party
+scripts other than Google's own sign-in library. No usage data is gathered.</p>
+
+<h2>Deleting everything</h2>
+<p>Open the Office and clear the data on this device, and delete the <code>Library</code> folder in
+your Google Drive. That is all of it. You can also remove lib's access to your Google account at
+<a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+</body>
+</html>

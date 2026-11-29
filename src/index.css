@@ -1,0 +1,128 @@
+@import "tailwindcss";
+@import "@fontsource/cormorant-garamond/500.css";
+@import "@fontsource/cormorant-garamond/600.css";
+@import "@fontsource/cormorant-garamond/500-italic.css";
+@import "@fontsource-variable/jost";
+@import "@fontsource/jetbrains-mono/400.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* lib: a reading room. Paper and ink, hairline borders, bound-leather warmth in small amounts. */
+:root {
+  --bg: #F6F2E9; --surface: #FFFDF8; --surface-2: #EFE9DB; --surface-3: #E4DCC9; --border: #E2DAC7; --border-strong: #CFC4AB;
+  --fg: #1C1813; --muted: #6E675C; --faint: #A09887;
+  --primary: #1C1813; --on-primary: #F6F2E9;
+  --accent: #7C4A2A; --accent-soft: rgba(124, 74, 42, .12); --accent-strong: #5E3620;
+  --success: #3F7F55; --danger: #B23A2E; --warning: #B5832B;
+  /* The shelf itself: stained oak, lit from above. */
+  --shelf-bg-1: #F0E6D2; --shelf-bg-2: #E8DBC1; --plank-1: #A87A4D; --plank-2: #7C5531;
+  --shelf-ink: #3B2F20; --shelf-ink-soft: #6B5A44;
+  --shadow: 0 1px 2px rgba(28, 24, 19, .04), 0 6px 24px rgba(28, 24, 19, .06);
+  --shadow-lg: 0 12px 48px rgba(28, 24, 19, .18);
+  --spine: 2px 4px 10px rgba(0, 0, 0, .25);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14110E; --surface: #1C1813; --surface-2: #26211A; --surface-3: #322B22; --border: #332C23; --border-strong: #463D30;
+    --fg: #EDE6D8; --muted: #A39A89; --faint: #726A5C; --primary: #EDE6D8; --on-primary: #14110E;
+    --accent: #C98A5E; --accent-soft: rgba(201, 138, 94, .14); --accent-strong: #DEA679;
+    --success: #6FBF8A; --danger: #E07A6C; --warning: #DFB45F;
+    --shelf-bg-1: #2A2219; --shelf-bg-2: #241C14; --plank-1: #5B4128; --plank-2: #3D2B19;
+    --shelf-ink: #EADFCC; --shelf-ink-soft: #BFAE94;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 24px rgba(0, 0, 0, .25);
+    --shadow-lg: 0 12px 48px rgba(0, 0, 0, .5);
+    --spine: 2px 4px 10px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14110E; --surface: #1C1813; --surface-2: #26211A; --surface-3: #322B22; --border: #332C23; --border-strong: #463D30;
+  --fg: #EDE6D8; --muted: #A39A89; --faint: #726A5C; --primary: #EDE6D8; --on-primary: #14110E;
+  --accent: #C98A5E; --accent-soft: rgba(201, 138, 94, .14); --accent-strong: #DEA679;
+  --success: #6FBF8A; --danger: #E07A6C; --warning: #DFB45F;
+  --shelf-bg-1: #2A2219; --shelf-bg-2: #241C14; --plank-1: #5B4128; --plank-2: #3D2B19;
+  --shelf-ink: #EADFCC; --shelf-ink-soft: #BFAE94;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 24px rgba(0, 0, 0, .25);
+  --shadow-lg: 0 12px 48px rgba(0, 0, 0, .5);
+  --spine: 2px 4px 10px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-strong: var(--accent-strong);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --font-display: "Cormorant Garamond", "Iowan Old Style", Palatino, Georgia, serif;
+  --font-sans: "Jost Variable", Jost, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --shadow-soft: var(--shadow);
+  --shadow-float: var(--shadow-lg);
+}
+
+@layer base {
+  html, body, #root { min-height: 100%; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: var(--font-sans); font-size: 15px; line-height: 1.5; letter-spacing: .005em;
+    -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.005em; text-wrap: balance; }
+  *:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  ::selection { background: var(--accent-soft); }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  input, textarea, select { font: inherit; color: inherit; }
+}
+
+@layer components {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .field {
+    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; outline: none;
+    transition: border-color .15s;
+  }
+  .field:focus { border-color: var(--border-strong); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .hairline { border: 1px solid var(--border); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  .safe-top { padding-top: env(safe-area-inset-top); }
+  /* A book on the shelf: a cloth cover with a shaded spine. */
+  .spine { box-shadow: var(--spine); }
+  .serif { font-family: var(--font-display); }
+}
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+.fade-up { animation: fadeUp .22s ease-out both; }
+@keyframes sheetUp { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
+.sheet-up { animation: sheetUp .24s cubic-bezier(.2,.8,.2,1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* The Reading Room: nothing but the page. */
+body[data-room="reading"] { background: var(--bg); }
+
+/* Printing from the Print Room keeps colours rather than dropping them to save ink. */
+@media print {
+  body[data-print] .no-print { display: none !important; }
+  :root { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  @page { margin: 16mm; }
+}

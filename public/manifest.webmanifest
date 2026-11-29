@@ -1,0 +1,25 @@
+{
+  "name": "lib",
+  "short_name": "lib",
+  "description": "A library of your own, kept in your Google Drive.",
+  "start_url": "./catalogue",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F2E9",
+  "theme_color": "#F6F2E9",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Catalogue", "url": "./catalogue" },
+    { "name": "Reading Room", "url": "./reading" },
+    { "name": "Ask Lima", "url": "./lima" }
+  ],
+  "file_handlers": [
+    { "action": "./catalogue", "accept": { "application/pdf": [".pdf"], "application/epub+zip": [".epub"] } }
+  ],
+  "share_target": { "action": "./catalogue", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } }
+}
