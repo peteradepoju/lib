@@ -98,10 +98,10 @@ export function Modal({ open, onClose, className, labelledBy, children }: { open
   );
 }
 
-export function ModalHeader({ title, onClose }: { title: ReactNode; onClose: () => void }) {
+export function ModalHeader({ title, onClose, id }: { title: ReactNode; onClose: () => void; id?: string }) {
   return (
     <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-      <h2 className="serif min-w-0 flex-1 truncate text-[18px]">{title}</h2>
+      <h2 id={id} className="serif min-w-0 flex-1 truncate text-[18px]">{title}</h2>
       <button onClick={onClose} aria-label="Close" className="grid size-7 place-items-center rounded-full text-faint hover:bg-surface-2 hover:text-fg"><X size={15} /></button>
     </div>
   );

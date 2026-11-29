@@ -81,7 +81,16 @@ export async function importBook(file: File, sectionId: string | undefined, step
 
   step(hasToken() ? "Saving to your Drive…" : "Saving on this device…");
   if (doc) await idb.set(`doc:${id}`, doc);
-  const driveId = await addBookFile(id, file, title, format, f => step("Saving to your Drive…", f));
+  let driveId: string | undefined;
+  try {
+    driveId = await addBookFile(id, file, title, format, f => step("Saving to your Drive…", f));
+  } catch (e) {
+    // The file is already on the device at this point. With no book to go with it, it would sit
+    // there taking up room and never be shown, so it goes back out.
+    await idb.delBlob(`file:${id}`).catch(() => {});
+    await idb.del(`doc:${id}`).catch(() => {});
+    throw new ImportError(`"${title}" couldn't be saved to your Drive. ${(e as Error).message ?? ""}`.trim());
+  }
 
   const book: Book = {
     id, title, author, format,

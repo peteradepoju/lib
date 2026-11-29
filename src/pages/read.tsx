@@ -145,7 +145,8 @@ class NeedsDrive extends Error {}
 function Session({ book, loaded, quiet, startPage }: { book: Book; loaded: Loaded; quiet: boolean; startPage: number }) {
   const [theme, setTheme] = usePageTheme();
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [page, setPage] = useState(startPage || book.page || 1);
+  const openAt = startPage || book.page || 1;
+  const [page, setPage] = useState(openAt);
   const [atEnd, setAtEnd] = useState(false);
   const visited = useRef(new Set<number>());
   const latest = useRef(page);
@@ -198,8 +199,8 @@ function Session({ book, loaded, quiet, startPage }: { book: Book; loaded: Loade
   return (
     <div className="relative flex h-dvh flex-col">
       {loaded.kind === "pdf"
-        ? <PdfReader book={book} pdf={loaded.pdf} theme={theme} setTheme={setTheme} onPage={onPage} panel={panel} setPanel={setPanel} quiet={quiet} />
-        : <TextReader book={book} doc={loaded.doc} theme={theme} setTheme={setTheme} onPage={onPage} panel={panel} setPanel={setPanel} quiet={quiet} />}
+        ? <PdfReader book={book} pdf={loaded.pdf} theme={theme} setTheme={setTheme} onPage={onPage} panel={panel} setPanel={setPanel} quiet={quiet} openAt={openAt} />
+        : <TextReader book={book} doc={loaded.doc} theme={theme} setTheme={setTheme} onPage={onPage} panel={panel} setPanel={setPanel} quiet={quiet} openAt={openAt} />}
 
       {atEnd && book.shelf !== "finished" && (
         <div className="fade-up absolute bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-surface px-4 py-2 text-[13px] shadow-float">

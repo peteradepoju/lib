@@ -80,7 +80,8 @@ function Row({ label, count, active, onClick, depth, actions, muted }: {
         <span className={cn("min-w-0 flex-1 truncate", active && "font-medium", muted && "text-muted")}>{label}</span>
         <span className="tabular shrink-0 text-[11px] text-faint">{count}</span>
       </button>
-      {actions && <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover/row:opacity-100 focus-within:opacity-100">{actions}</span>}
+      {/* Always there on a touch screen: there is no hover to reveal them with. */}
+      {actions && <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition focus-within:opacity-100 group-hover/row:opacity-100 max-sm:opacity-100">{actions}</span>}
     </div>
   );
 }

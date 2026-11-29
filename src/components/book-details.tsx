@@ -16,7 +16,7 @@ function fileSize(bytes: number): string {
 /** Everything about one book: what it is, where it sits, what you thought of it. */
 export function BookDetails({ book, onClose }: { book: Book | null; onClose: () => void }) {
   return (
-    <Modal open={!!book} onClose={onClose} className="max-w-lg">
+    <Modal open={!!book} onClose={onClose} className="max-w-lg" labelledBy="book-details-title">
       {book && <Form key={book.id} book={book} onClose={onClose} />}
     </Modal>
   );
@@ -72,7 +72,7 @@ function Form({ book, onClose }: { book: Book; onClose: () => void }) {
 
   return (
     <form onSubmit={e => { e.preventDefault(); void save(); }} className="flex max-h-[88vh] flex-col">
-      <ModalHeader title="Book details" onClose={onClose} />
+      <ModalHeader title="Book details" onClose={onClose} id="book-details-title" />
       <div className="flex gap-4 overflow-y-auto p-5">
         <div className="hidden w-28 shrink-0 sm:block"><Cover book={book} /></div>
         <div className="min-w-0 flex-1 space-y-3">

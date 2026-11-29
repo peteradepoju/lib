@@ -16,9 +16,11 @@ interface Sel { rects: Map<number, [number, number, number, number][]>; texts: M
  * A PDF, as a continuous scroll of real pages. Page positions are worked out once from every
  * page's size, so the scrollbar is honest from the start and jumping to a page is exact.
  */
-export function PdfReader({ book, pdf, theme, setTheme, onPage, panel, setPanel, quiet }: {
+export function PdfReader({ book, pdf, theme, setTheme, onPage, panel, setPanel, quiet, openAt }: {
   book: Book; pdf: PDFDocumentProxy; theme: PageTheme; setTheme: (t: PageTheme) => void;
   onPage: (n: number) => void; panel: Panel | null; setPanel: (p: Panel | null) => void; quiet: boolean;
+  /** Where to open: a page asked for in the address, else where you stopped. */
+  openAt: number;
 }) {
   const N = pdf.numPages;
   const scroller = useRef<HTMLDivElement>(null);
@@ -28,7 +30,7 @@ export function PdfReader({ book, pdf, theme, setTheme, onPage, panel, setPanel,
     return { fit: true };
   });
   const [boxW, setBoxW] = useState(800);
-  const [page, setPage] = useState(book.page || 1);
+  const [page, setPage] = useState(openAt);
   const [near, setNear] = useState<Set<number>>(new Set([1, 2]));
   const [sel, setSel] = useState<Sel | null>(null);
   const [openHl, setOpenHl] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -97,8 +99,8 @@ export function PdfReader({ book, pdf, theme, setTheme, onPage, panel, setPanel,
   useEffect(() => {
     if (opened.current || !tops.length) return;
     opened.current = true;
-    requestAnimationFrame(() => goTo(book.page || 1));
-  }, [tops, goTo, book.page]);
+    requestAnimationFrame(() => goTo(openAt));
+  }, [tops, goTo, openAt]);
 
   // Keep your place when the zoom changes.
   const anchorRef = useRef<{ page: number; frac: number } | null>(null);

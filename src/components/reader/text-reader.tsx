@@ -23,9 +23,11 @@ const MEASURE = 34;
 
 interface Sel { ch: number; p: number; from: number; to: number; text: string; x: number; y: number }
 
-export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel, quiet }: {
+export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel, quiet, openAt }: {
   book: Book; doc: BookDoc; theme: PageTheme; setTheme: (t: PageTheme) => void;
   onPage: (n: number) => void; panel: Panel | null; setPanel: (p: Panel | null) => void; quiet: boolean;
+  /** Where to open: a page asked for in the address, else where you stopped. */
+  openAt: number;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const leaf = useRef<HTMLDivElement>(null);
@@ -38,6 +40,12 @@ export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel
   const [fontSize, setFontSize] = useState(() => {
     try { return Number(localStorage.getItem("lib:reader:size")) || 18; } catch { return 18; }
   });
+  // How far into the chapter we are aiming for, when the chapter is not measured yet. A chapter's
+  // page count is only known after it has been laid out, so a jump lands in two steps.
+  const pendingFrac = useRef<number | null>(null);
+  // Bumped by every jump, so the chapter is always re-measured before landing — even a jump
+  // inside the chapter you are already in, where the page count may not be known yet.
+  const [jump, setJump] = useState(0);
   const [sel, setSel] = useState<Sel | null>(null);
   const [openHl, setOpenHl] = useState<{ id: string; x: number; y: number } | null>(null);
 
@@ -58,7 +66,11 @@ export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel
   }, [chapters]);
   const totalWords = wordsBefore[wordsBefore.length - 1] || 1;
 
-  /** The page you are on, counted across the whole book rather than the chapter. */
+  /**
+   * The page you are on, counted across the whole book rather than the chapter. A reflowable book
+   * has no pages of its own, so this is worked out from how many words are behind you. Jumping to
+   * a page can therefore land a page either side of the one asked for; the chapter is always right.
+   */
   const pageNow = useMemo(() => {
     const within = leafCount > 1 ? leafPage / leafCount : 0;
     const words = wordsBefore[ch] + within * (wordsBefore[ch + 1] - wordsBefore[ch]);
@@ -91,8 +103,14 @@ export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel
     if (!el || !leafWidth) return;
     const count = Math.max(1, Math.round((el.scrollWidth + GAP) / stride));
     setLeafCount(count);
+    if (pendingFrac.current !== null) {
+      const frac = pendingFrac.current;
+      pendingFrac.current = null;
+      setLeafPage(Math.max(0, Math.min(count - 1, Math.round(frac * count))));
+      return;
+    }
     setLeafPage(p => Math.min(p, count - 1));
-  }, [ch, leafWidth, stride, fontSize, columns, chapters]);
+  }, [ch, leafWidth, stride, fontSize, columns, chapters, jump]);
 
   const turn = useCallback((delta: number) => {
     setLeafPage(p => {
@@ -122,9 +140,21 @@ export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel
     let c = 0;
     while (c < chapters.length - 1 && wordsBefore[c + 1] <= words) c++;
     const span = wordsBefore[c + 1] - wordsBefore[c];
+    const frac = span > 0 ? (words - wordsBefore[c]) / span : 0;
+    // The target chapter has not been laid out yet, so how many pages it has is not known here.
+    // Remember how far in to go, and land once it has been measured.
+    pendingFrac.current = frac;
     setCh(c);
-    setLeafPage(span > 0 ? Math.floor(((words - wordsBefore[c]) / span) * Math.max(1, leafCount)) : 0);
-  }, [total, totalWords, chapters.length, wordsBefore, leafCount]);
+    setJump(j => j + 1);
+  }, [total, totalWords, chapters.length, wordsBefore]);
+
+  // Open where the address asked, once there is a measured chapter to aim at.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !leafWidth) return;
+    opened.current = true;
+    if (openAt > 1) goToPage(openAt);
+  }, [leafWidth, openAt, goToPage]);
 
   const goToHighlight = useCallback((h: Highlight) => {
     if (h.ch === undefined) return;

@@ -181,9 +181,9 @@ function PaperBook({ open, onClose, sectionId }: { open: boolean; onClose: () =>
     onClose();
   };
   return (
-    <Modal open={open} onClose={onClose} className="max-w-sm">
+    <Modal open={open} onClose={onClose} className="max-w-sm" labelledBy="paper-book-title">
       <form onSubmit={submit}>
-        <ModalHeader title="Add a paper book" onClose={onClose} />
+        <ModalHeader title="Add a paper book" onClose={onClose} id="paper-book-title" />
         <div className="space-y-3 p-5">
           <p className="text-[12.5px] text-muted">A book you own on paper. There is no file to read here, but your place in it, your rating and what you thought are kept with the rest.</p>
           <input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder="Title" aria-label="Title" className="field" />

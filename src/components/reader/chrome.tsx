@@ -35,6 +35,7 @@ export function ReaderChrome({ book, page, total, onGo, theme, setTheme, panel, 
   const [pageInput, setPageInput] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const shown = useQuietReveal(quiet);
   const bookmarked = book.bookmarks.includes(page);
   const toggle = (p: Panel) => setPanel(panel === p ? null : p);
 
@@ -61,7 +62,8 @@ export function ReaderChrome({ book, page, total, onGo, theme, setTheme, panel, 
   return (
     <div ref={root} className="flex h-full min-h-0 flex-col">
       <header className={cn("flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-1.5 no-scrollbar",
-        quiet && "opacity-0 transition-opacity duration-300 hover:opacity-100 focus-within:opacity-100")}>
+        quiet && "transition-opacity duration-300 hover:opacity-100 focus-within:opacity-100",
+        quiet && !shown && "opacity-0")}>
         <Link to="/catalogue" aria-label="Back to the Catalogue" className="grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-2">
           <ArrowLeft size={16} />
         </Link>
@@ -143,6 +145,32 @@ export function ReaderChrome({ book, page, total, onGo, theme, setTheme, panel, 
   );
 }
 
+/**
+ * In the Reading Room the bar is out of the way, but it must still be findable on a screen with
+ * no hover: it shows itself whenever you touch or move, and fades again once you settle into
+ * reading. A panel being open keeps it up.
+ */
+function useQuietReveal(quiet: boolean) {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    if (!quiet) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const wake = () => {
+      setShown(true);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setShown(false), 2600);
+    };
+    wake();
+    const events = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
+    for (const e of events) window.addEventListener(e, wake, { passive: true });
+    return () => {
+      if (timer) clearTimeout(timer);
+      for (const e of events) window.removeEventListener(e, wake);
+    };
+  }, [quiet]);
+  return shown;
+}
+
 function Icon({ label, on, active, className, children }: { label: string; on: () => void; active?: boolean; className?: string; children: ReactNode }) {
   return (
     <button onClick={on} title={label} aria-label={label} aria-pressed={active}
@@ -162,7 +190,7 @@ function Bookmarks({ book, onGo }: { book: Book; onGo: (n: number) => void }) {
         <div key={n} className="group flex items-center gap-2 rounded-md p-2 hover:bg-surface-2">
           <button onClick={() => onGo(n)} className="min-w-0 flex-1 text-left text-[12.5px] font-medium">Page {n}</button>
           <button aria-label={`Remove the bookmark on page ${n}`} onClick={() => toggleBookmark(book.id, n)}
-            className="text-faint opacity-0 hover:text-danger group-hover:opacity-100"><X size={13} /></button>
+            className="text-faint opacity-0 hover:text-danger group-hover:opacity-100 max-sm:opacity-100"><X size={13} /></button>
         </div>
       ))}
     </div>
