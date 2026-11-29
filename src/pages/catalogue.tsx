@@ -8,6 +8,7 @@ import { Button, Card, Empty, Modal, ModalHeader, PageTitle, Pill, Progress, toa
 import { BookDetails } from "../components/book-details";
 import { Grid, Shelf as Bookshelf } from "../components/shelf";
 import { Sections } from "../components/sections";
+import { ContinueReading } from "./reading-room";
 
 interface Job { name: string; label: string; progress: number; error?: string }
 
@@ -86,6 +87,8 @@ export function Catalogue() {
           <Button variant="primary" onClick={() => void connect()} disabled={g.busy}>{g.busy ? "Connecting…" : "Connect Drive"}</Button>
         </Card>
       )}
+
+      <ContinueReading />
 
       {jobs.length > 0 && (
         <Card className="mb-5 space-y-2.5 p-4">

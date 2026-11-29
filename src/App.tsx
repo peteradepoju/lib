@@ -1,8 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { Shell } from "./components/shell";
 import { ConfirmProvider, Toaster } from "./components/ui";
-import { LectureRoom, Lima, Office, PrintRoom, ReadingRoom, Reserve, Scanning, Study, Workshop } from "./pages/rooms";
+import { LectureRoom, Lima, Office, PrintRoom, Reserve, Scanning, Study, Workshop } from "./pages/rooms";
 import { Catalogue } from "./pages/catalogue";
+import { ReadingRoom } from "./pages/reading-room";
+import { Read } from "./pages/read";
 
 export default function App() {
   return (
@@ -13,6 +15,7 @@ export default function App() {
             <Route path="/" element={<Navigate to="/catalogue" replace />} />
             <Route path="/catalogue" element={<Catalogue />} />
             <Route path="/reading" element={<ReadingRoom />} />
+            <Route path="/read/:id" element={<Read />} />
             <Route path="/lecture" element={<LectureRoom />} />
             <Route path="/print" element={<PrintRoom />} />
             <Route path="/scanning" element={<Scanning />} />

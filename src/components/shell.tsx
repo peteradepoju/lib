@@ -19,8 +19,11 @@ export const ROOMS = [
   { to: "/office", label: "Office", icon: Settings, hint: "Admin and settings" },
 ] as const;
 
-/** The Reading Room and the reader itself take the whole window: no corridor, no chrome. */
-const BARE = [/^\/read\//, /^\/reading$/];
+/**
+ * The reader takes the whole window. The Reading Room itself is an ordinary room — you choose a
+ * book there, and quiet reading happens inside the reader, at /read/:id?quiet=1.
+ */
+const BARE = [/^\/read\//];
 
 export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();

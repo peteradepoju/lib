@@ -73,9 +73,13 @@ export interface Highlight {
   deleted?: boolean;
 }
 
-/** Minutes and pages read on one day, for the streak and the heatmap. */
+/** Time and pages read on one day, for the streak and the heatmap. */
 export interface ReadingDay {
-  /** `${bookId}:${day}`, so two books read on the same day are two records. */
+  /**
+   * `${bookId}:${day}:${device}`. The device is in the key on purpose: these numbers are added to
+   * as you read, and two devices adding to one record would each overwrite the other's total.
+   * One record per device means they merge by addition when they are read back instead.
+   */
   id: string;
   bookId: string;
   day: string;
@@ -120,8 +124,11 @@ export const colorName = (c: string) => HL_COLORS.find(([k]) => k === c)?.[1] ??
 
 export const SHELVES: [Shelf, string][] = [["active", "On the shelf"], ["reserve", "Reserve"], ["finished", "Finished"]];
 
-/** Reader look, kept per device rather than synced, because screens differ. */
-export type PageTheme = "paper" | "sepia" | "night" | "book";
+/**
+ * The look of the page, kept per device rather than synced, because screens and rooms differ.
+ * On "paper", a book that carries its own page colour is shown in it; sepia and night override it.
+ */
+export type PageTheme = "paper" | "sepia" | "night";
 
 export interface Settings {
   id: "main";

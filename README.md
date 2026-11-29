@@ -41,13 +41,15 @@ device, which is also what makes them readable offline.
 
 ## Where it is
 
-Phases 1 and 2 are done. The building stands, your Drive and this device are in step, and the
-shelves hold books: add a PDF or an EPUB (or drop one on the page), arrange them in sections you
-name and nest yourself, move them between On the shelf, Reserve and Finished, rate them and say what
-you thought. Covers are drawn from the book itself.
+Phases 1 to 3 are done, which means you can read in here.
 
-The reader is next, which is the point at which you can actually read in here. See
-[docs/PLAN.md](docs/PLAN.md) for the whole plan and what each phase delivers.
+The building stands, your Drive and this device are in step, the shelves hold books, and both
+readers work: PDFs as real pages in a continuous scroll, and EPUBs set in proper columns with a
+two-page spread on a wide screen. Highlight in eight colours with notes, bookmark, search inside a
+book, follow its contents, switch between paper, sepia and night, have a page read aloud. Your place,
+your marks and the time you spend are kept and travel between your devices.
+
+Next is Today's Reading and the reading stats. See [docs/PLAN.md](docs/PLAN.md) for the whole plan.
 
 ## Run it
 

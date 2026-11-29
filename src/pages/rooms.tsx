@@ -1,5 +1,4 @@
-import { Link } from "react-router";
-import { BookOpen, FolderTree } from "lucide-react";
+import { FolderTree } from "lucide-react";
 import { Button, Card, Empty, PageTitle, SectionTitle } from "../components/ui";
 import { useSettings } from "../lib/store";
 import { connect, useGoogle } from "../lib/google";
@@ -16,12 +15,6 @@ function Soon({ title, sub, what }: { title: string; sub: string; what: string }
   );
 }
 
-export const ReadingRoom = () => (
-  <div className="mx-auto max-w-6xl px-4 py-10 md:px-8">
-    <Soon title="Reading Room" sub="Very quiet" what="Full screen, no chrome, notifications held back, a session timer and optional ambient sound. Phase 3, with the reader itself." />
-    <div className="mt-4 flex justify-center"><Link to="/catalogue"><Button variant="ghost"><BookOpen size={14} /> Back to the Catalogue</Button></Link></div>
-  </div>
-);
 export const LectureRoom = () => <Soon title="Lecture Room" sub="Lima teaches the day's reading" what="When you miss a day, or a book is heavy going, Lima takes you through the day's pages chapter by chapter, in turns, with questions both ways. Phase 6, once Today's Reading and Lima are in place." />;
 export const PrintRoom = () => <Soon title="Print Room" sub="Pages, chapters and highlights" what="Choose a page range, a chapter, or your highlights from a book, and get a clean PDF to print or keep. Phase 7." />;
 export const Scanning = () => <Soon title="Scanning" sub="Bring paper in" what="Photograph a page or drop in a file; it is straightened, read with OCR, and filed in the library as something you can read, highlight and search. Phase 7." />;
