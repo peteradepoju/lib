@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { localDay, type Book } from "./model";
 import {
   addPdfHighlight, addTextHighlight, highlightsFor, logReading, markFinished,
-  readingStreak, saveProgress, secondsByDay, setHighlightNote, toggleBookmark,
+  duration, readDays, readingStreak, saveProgress, secondsByDay, setHighlightNote, toggleBookmark,
 } from "./reading";
 import { DEVICE, _reset, all, create, get } from "./store";
 
@@ -62,22 +62,30 @@ describe("the reading log", () => {
 
 describe("the streak", () => {
   it("counts days in a row up to today", () => {
-    const days = new Map([[localDay(), 100], [dayBefore(1), 100], [dayBefore(2), 100]]);
-    expect(readingStreak(days)).toBe(3);
+    expect(readingStreak(new Set([localDay(), dayBefore(1), dayBefore(2)]))).toBe(3);
   });
 
   it("does not break just because today has not happened yet", () => {
-    const days = new Map([[dayBefore(1), 100], [dayBefore(2), 100]]);
-    expect(readingStreak(days)).toBe(2);
+    expect(readingStreak(new Set([dayBefore(1), dayBefore(2)]))).toBe(2);
   });
 
   it("stops at a gap", () => {
-    const days = new Map([[localDay(), 100], [dayBefore(1), 100], [dayBefore(3), 100]]);
-    expect(readingStreak(days)).toBe(2);
+    expect(readingStreak(new Set([localDay(), dayBefore(1), dayBefore(3)]))).toBe(2);
   });
 
   it("is zero when nothing has been read", () => {
-    expect(readingStreak(new Map())).toBe(0);
+    expect(readingStreak(new Set())).toBe(0);
+  });
+
+  it("counts a day of pages with no measured time, which a quick read is", () => {
+    logReading("b1", 0, 4);
+    expect(readDays().has(localDay())).toBe(true);
+    expect(readingStreak()).toBe(1);
+  });
+
+  it("does not count a day with nothing on it", () => {
+    create("readingLog", { id: `b1:${dayBefore(1)}:x`, bookId: "b1", day: dayBefore(1), seconds: 0, pages: 0 });
+    expect(readDays().has(dayBefore(1))).toBe(false);
   });
 });
 
@@ -127,5 +135,15 @@ describe("bookmarks and finishing", () => {
     const b = get("books", "b1")!;
     expect(b.shelf).toBe("finished");
     expect(b.finishedAt).toBeTruthy();
+  });
+});
+
+describe("how long is said in words", () => {
+  it("says nothing was read rather than 'under a minute'", () => {
+    expect(duration(0)).toBe("none");
+    expect(duration(30)).toBe("under a minute");
+    expect(duration(90)).toBe("2 min");
+    expect(duration(3600)).toBe("1h 0m");
+    expect(duration(5400)).toBe("1h 30m");
   });
 });

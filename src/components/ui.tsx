@@ -18,8 +18,9 @@ export function Button({ variant = "default", size = "md", className, ...p }: { 
     size === "sm" ? "h-7 px-2.5 text-[12.5px]" : "h-9 px-3.5 text-[13.5px]", VARIANTS[variant], className)} />;
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("card", className)}>{children}</div>;
+/** Passes everything else through, so a card can carry a label, a role or a handler. */
+export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div {...rest} className={cn("card", className)}>{children}</div>;
 }
 
 export function PageTitle({ children, sub, actions }: { children: ReactNode; sub?: ReactNode; actions?: ReactNode }) {

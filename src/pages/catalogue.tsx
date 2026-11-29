@@ -8,7 +8,7 @@ import { Button, Card, Empty, Modal, ModalHeader, PageTitle, Pill, Progress, toa
 import { BookDetails } from "../components/book-details";
 import { Grid, Shelf as Bookshelf } from "../components/shelf";
 import { Sections } from "../components/sections";
-import { ContinueReading } from "./reading-room";
+import { DailyReadingCard } from "../components/daily-reading";
 
 interface Job { name: string; label: string; progress: number; error?: string }
 
@@ -88,7 +88,8 @@ export function Catalogue() {
         </Card>
       )}
 
-      <ContinueReading />
+      {/* Today's pages sit above the shelves, where you see them on the way in. */}
+      {!q && <div className="mb-5"><DailyReadingCard /></div>}
 
       {jobs.length > 0 && (
         <Card className="mb-5 space-y-2.5 p-4">

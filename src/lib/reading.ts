@@ -1,5 +1,5 @@
 import { localDay, type Book, type Highlight } from "./model";
-import { all, create, DEVICE, get, put, remove } from "./store";
+import { all, create, DEVICE, flush, get, put, remove } from "./store";
 import { newId } from "./model";
 
 // Where you are in a book, what you marked in it, and how much you have read.
@@ -29,22 +29,55 @@ export function logReading(bookId: string, seconds: number, pages: number) {
   } else {
     create("readingLog", { id, bookId, day, seconds: Math.round(seconds), pages: Math.max(0, pages) });
   }
+  // Written to the device now rather than on the usual short delay: this is often the last thing
+  // that happens before a tab is closed, and a quarter of a second is long enough to lose it.
+  void flush();
 }
 
-/** Seconds read per day, with every device's records added together. */
+/** Time and pages per day, with every device's records added together. */
+export function dailyActivity(): Map<string, { seconds: number; pages: number }> {
+  const out = new Map<string, { seconds: number; pages: number }>();
+  for (const r of all("readingLog")) {
+    const cur = out.get(r.day) ?? { seconds: 0, pages: 0 };
+    out.set(r.day, { seconds: cur.seconds + r.seconds, pages: cur.pages + r.pages });
+  }
+  return out;
+}
+
+/** Seconds read per day, for the heatmap and the weekly totals. */
 export function secondsByDay(): Map<string, number> {
   const out = new Map<string, number>();
-  for (const r of all("readingLog")) out.set(r.day, (out.get(r.day) ?? 0) + r.seconds);
+  for (const [day, a] of dailyActivity()) out.set(day, a.seconds);
+  return out;
+}
+
+/**
+ * The days you read on. Pages count as well as time: turning a few pages quickly can add up to
+ * less than the fifteen seconds the clock ticks in, and that is still a day you read.
+ */
+export function readDays(): Set<string> {
+  const out = new Set<string>();
+  for (const [day, a] of dailyActivity()) if (a.seconds > 0 || a.pages > 0) out.add(day);
   return out;
 }
 
 /** Days in a row up to today. A day you haven't read yet doesn't break the streak until tomorrow. */
-export function readingStreak(byDay = secondsByDay(), today = localDay()): number {
+export function readingStreak(days: Set<string> = readDays(), today = localDay()): number {
   const d = new Date(`${today}T12:00:00`);
-  if (!byDay.get(localDay(d))) d.setDate(d.getDate() - 1);
+  if (!days.has(localDay(d))) d.setDate(d.getDate() - 1);
   let n = 0;
-  while ((byDay.get(localDay(d)) ?? 0) > 0) { n++; d.setDate(d.getDate() - 1); }
+  while (days.has(localDay(d))) { n++; d.setDate(d.getDate() - 1); }
   return n;
+}
+
+/** How long, said the way a person would say it. */
+export function duration(seconds: number): string {
+  if (seconds <= 0) return "none";
+  if (seconds < 60) return "under a minute";
+  const m = Math.round(seconds / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${m % 60}m`;
 }
 
 // ── Highlights ─────────────────────────────────────────────────────────────

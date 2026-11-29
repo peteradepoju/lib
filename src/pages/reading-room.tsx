@@ -2,10 +2,11 @@ import { BookOpen, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { progressOf } from "../lib/actions";
-import { readingStreak, secondsByDay } from "../lib/reading";
 import { useColl } from "../lib/store";
-import { Button, Card, Empty, PageTitle, Pill, cn } from "../components/ui";
+import { Button, Card, Empty, PageTitle, Pill, SectionTitle, cn } from "../components/ui";
 import { Cover } from "../components/cover";
+import { DailyReadingCard } from "../components/daily-reading";
+import { ReadingStats } from "../components/stats";
 
 /**
  * The Reading Room: pick a book and go in. Inside, nothing is on screen but the page — the
@@ -17,16 +18,11 @@ export function ReadingRoom() {
   const reading = books
     .filter(b => b.shelf === "active" && b.format !== "paper")
     .sort((a, b) => (b.lastReadAt ?? b.addedAt) - (a.lastReadAt ?? a.addedAt));
-  const streak = readingStreak(secondsByDay());
 
   return (
     <>
       <PageTitle sub="Very quiet. Nothing on screen but the page.">Reading Room</PageTitle>
-      {streak > 0 && (
-        <p className="mb-5 text-[13px] text-muted">
-          You have read on <span className="font-medium text-fg">{streak} day{streak === 1 ? "" : "s"}</span> in a row.
-        </p>
-      )}
+      <div className="mb-6"><DailyReadingCard /></div>
       {!reading.length ? (
         <Empty title="Nothing on the shelf to read" hint="Add a PDF or an EPUB in the Catalogue, and it will be waiting here.">
           <Link to="/catalogue"><Button variant="primary">Go to the Catalogue</Button></Link>
@@ -56,6 +52,10 @@ export function ReadingRoom() {
           <div className="mt-6"><Ambience /></div>
         </>
       )}
+      <section className="mt-8">
+        <SectionTitle>How your reading is going</SectionTitle>
+        <ReadingStats />
+      </section>
     </>
   );
 }

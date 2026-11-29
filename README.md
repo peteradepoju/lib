@@ -49,7 +49,11 @@ two-page spread on a wide screen. Highlight in eight colours with notes, bookmar
 book, follow its contents, switch between paper, sepia and night, have a page read aloud. Your place,
 your marks and the time you spend are kept and travel between your devices.
 
-Next is Today's Reading and the reading stats. See [docs/PLAN.md](docs/PLAN.md) for the whole plan.
+Today's Reading picks a few pages for you each day — the same pages on every device, taking turns
+between the books you have on the go — and the Reading Room shows how it is going: your streak, the
+year's books against your goal, and an eighteen-week map of the days you read.
+
+Next is Lima, the librarian. See [docs/PLAN.md](docs/PLAN.md) for the whole plan.
 
 ## Run it
 

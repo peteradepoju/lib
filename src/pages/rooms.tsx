@@ -1,6 +1,7 @@
 import { FolderTree } from "lucide-react";
-import { Button, Card, Empty, PageTitle, SectionTitle } from "../components/ui";
-import { useSettings } from "../lib/store";
+import { Button, Card, Empty, PageTitle, SectionTitle, cn } from "../components/ui";
+import { setSettings, useSettings } from "../lib/store";
+import { PAGE_CHOICES } from "../lib/daily";
 import { connect, useGoogle } from "../lib/google";
 
 // The rooms that are not open yet. Each says what it will do and when, so the shape of the
@@ -49,20 +50,68 @@ export function Office() {
       </Card>
       <SectionTitle>Reading</SectionTitle>
       <Card className="mb-6 divide-y divide-border">
-        <Row label="Pages a day" value={String(s.pagesPerDay)} />
-        <Row label="Today's reading" value={s.dailyOn ? "On" : "Off"} />
-        <Row label="Books this year" value={String(s.yearGoal)} />
+        <Toggle label="Today's reading" hint="A few pages chosen for you each day, the same on every device."
+          on={s.dailyOn} onChange={v => setSettings({ dailyOn: v })} />
+        <Choice label="Pages a day" value={s.pagesPerDay} options={PAGE_CHOICES}
+          onChange={n => setSettings({ pagesPerDay: n })} />
+        <Number label="Books to finish this year" value={s.yearGoal} min={1} max={999}
+          onChange={n => setSettings({ yearGoal: n })} />
       </Card>
       <SectionTitle>Documents</SectionTitle>
       <Card className="mb-6 divide-y divide-border">
         <Row label="Office conversions" value={s.officeEngine === "exact" ? "Exact (LibreOffice)" : "Fast"} />
         <Row label="Keep on this device" value={`${s.deviceBudgetMb} MB`} />
       </Card>
-      <p className="text-[12.5px] text-muted">These become editable in phase 8, when the Office is fitted out. They already sync between your devices.</p>
+      <p className="text-[12.5px] text-muted">
+        The document settings come alive with the Workshop and the Study. Everything here is kept in
+        your Drive, so it is the same on your other devices.
+      </p>
     </>
   );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return <div className="flex items-center gap-3 px-4 py-2.5 text-[13.5px]"><span className="min-w-0 flex-1 text-muted">{label}</span><span className="tabular">{value}</span></div>;
+}
+
+function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-3 text-[13.5px]">
+      <span className="min-w-0 flex-1">
+        <span className="block">{label}</span>
+        {hint && <span className="block text-[12px] text-muted">{hint}</span>}
+      </span>
+      <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
+        className={cn("relative h-6 w-10 shrink-0 rounded-full border transition",
+          on ? "border-accent bg-accent" : "border-border bg-surface-2")}>
+        <span className={cn("absolute top-0.5 size-4 rounded-full bg-surface transition-all", on ? "left-[1.1rem]" : "left-0.5")} />
+      </button>
+    </div>
+  );
+}
+
+function Choice({ label, value, options, onChange }: { label: string; value: number; options: number[]; onChange: (n: number) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-[13.5px]">
+      <span className="min-w-0 flex-1">{label}</span>
+      <div className="flex gap-1">
+        {options.map(n => (
+          <button key={n} onClick={() => onChange(n)} aria-pressed={value === n}
+            className={cn("h-7 w-10 rounded-md border text-[12.5px]",
+              value === n ? "border-accent bg-accent-soft font-medium text-accent" : "border-border text-muted hover:text-fg")}>{n}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Number({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
+  return (
+    <label className="flex items-center gap-3 px-4 py-3 text-[13.5px]">
+      <span className="min-w-0 flex-1">{label}</span>
+      <input type="number" min={min} max={max} defaultValue={value} aria-label={label}
+        onBlur={e => onChange(Math.max(min, Math.min(max, globalThis.Number(e.target.value) || value)))}
+        className="h-8 w-20 rounded-md border border-border bg-surface px-2 text-right" />
+    </label>
+  );
 }
