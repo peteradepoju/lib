@@ -53,7 +53,7 @@ no server).
 | 5 | Lima ✅ | Key setup, page-level help, then the index and catalogue-wide search |
 | 6 | Lecture Room ✅ | Needs 4 and 5 |
 | 7 | Print Room, Scanning, Reserve Storage ✅ | |
-| 8 | Office | Settings, import from Selah and Lumen, export, offline/PWA |
+| 8 | Office ✅ | Settings, import from Selah and Lumen, export, offline/PWA |
 | 9 | Workshop | The 32 PDF tools |
 | 10 | Study | Word, Excel, PowerPoint |
 

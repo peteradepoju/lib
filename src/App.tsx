@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { Shell } from "./components/shell";
 import { ConfirmProvider, Spinner, Toaster } from "./components/ui";
+import { Offline, UpdateReady } from "./components/install";
 import { Catalogue } from "./pages/catalogue";
 import { ReadingRoom } from "./pages/reading-room";
 import { Read } from "./pages/read";
@@ -14,7 +15,7 @@ const LectureRoom = lazy(() => import("./pages/lecture").then(m => ({ default: m
 const PrintRoom = lazy(() => import("./pages/print").then(m => ({ default: m.PrintRoom })));
 const Scanning = lazy(() => import("./pages/scanning").then(m => ({ default: m.Scanning })));
 const Reserve = lazy(() => import("./pages/reserve").then(m => ({ default: m.Reserve })));
-const Office = lazy(() => import("./pages/rooms").then(m => ({ default: m.Office })));
+const Office = lazy(() => import("./pages/office").then(m => ({ default: m.Office })));
 const Workshop = lazy(() => import("./pages/rooms").then(m => ({ default: m.Workshop })));
 const Study = lazy(() => import("./pages/rooms").then(m => ({ default: m.Study })));
 
@@ -46,6 +47,8 @@ export default function App() {
           </Suspense>
         </Shell>
         <Toaster />
+        <UpdateReady />
+        <Offline />
       </ConfirmProvider>
     </BrowserRouter>
   );

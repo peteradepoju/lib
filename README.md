@@ -67,7 +67,13 @@ them — and will set out everything you marked in it. Scanning photographs a pa
 and puts it on the shelves as something you can read, search and ask her about. Reserve Storage
 shows what the library takes up here and lets a book go back to your Drive without leaving the shelf.
 
-Next are the Workshop and the Study. See [docs/PLAN.md](docs/PLAN.md) for the whole plan.
+The Office is fitted out: Google, Lima's key, what this device is holding, installing lib as an app,
+and taking the library out — a backup that merges rather than overwrites when you bring it back,
+your highlights as Markdown, your catalogue as a spreadsheet. It works with no connection at all:
+the shelves, your place, and any book already on the device.
+
+What is left is the Workshop (the 32 PDF tools) and the Study (Word, Excel and PowerPoint). See
+[docs/PLAN.md](docs/PLAN.md) for the whole plan.
 
 ## Run it
 
