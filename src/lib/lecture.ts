@@ -48,10 +48,14 @@ export async function textForRange(book: Book, from: number, to: number): Promis
   const { pdf, close } = await openPdf(await blob.arrayBuffer());
   try {
     const parts: string[] = [];
+    let length = 0;
     for (let n = Math.max(1, from); n <= Math.min(to, pdf.numPages); n++) {
       const t = (await pageText(pdf, n)).replace(/\s+/g, " ").trim();
-      if (t) parts.push(`[page ${n}]\n${t}`);
-      if (parts.join("\n\n").length > MAX_SOURCE) break;
+      if (!t) continue;
+      const piece = `[page ${n}]\n${t}`;
+      parts.push(piece);
+      length += piece.length + 2;
+      if (length > MAX_SOURCE) break;
     }
     return parts.join("\n\n").slice(0, MAX_SOURCE);
   } finally { void close(); }
@@ -80,15 +84,30 @@ export function addTurn(pickId: string, bookId: string, role: "lima" | "me", tex
 export const partsGiven = (turns: LectureTurn[]) => turns.filter(t => t.role === "lima" && !t.answer).length;
 
 /**
+ * How much of the lecture goes back to Lima each time. The opening is always kept, because it is
+ * where she said what the reading covers; after that, the most recent exchanges. Sending the whole
+ * thing would grow without end — a lecture with a dozen questions in it would eventually be more
+ * transcript than reading.
+ */
+export function transcriptForPrompt(turns: LectureTurn[], keep = 6): LectureTurn[] {
+  if (turns.length <= keep + 1) return turns;
+  const opening = turns.find(t => t.role === "lima" && !t.answer);
+  const recent = turns.slice(-keep);
+  return opening && !recent.includes(opening) ? [opening, ...recent] : recent;
+}
+
+/**
  * The next thing Lima says: the opening, the next part, or an answer to something you asked.
- * The whole lecture so far goes with it, so she carries on rather than starting again.
+ * The lecture so far goes with it, so she carries on rather than starting again.
  */
 export function lecturePrompt(book: Book, pick: DailyPick, source: string, turns: LectureTurn[], question?: string): string {
   const given = partsGiven(turns);
   const total = partsFor(source);
   const range = pick.from === pick.to ? `page ${pick.from}` : `pages ${pick.from} to ${pick.to}`;
-  const so_far = turns.length
-    ? `\n\nThe lecture so far:\n\n${turns.map(t => `${t.role === "lima" ? "You" : "They"}: ${t.text}`).join("\n\n")}`
+  const shown = transcriptForPrompt(turns);
+  const so_far = shown.length
+    ? `\n\nThe lecture so far${shown.length < turns.length ? " (the opening, and where you are now)" : ""}:\n\n`
+      + shown.map(t => `${t.role === "lima" ? "You" : "They"}: ${t.text}`).join("\n\n")
     : "";
 
   const what = question

@@ -1,4 +1,4 @@
-import { Check, GraduationCap, RotateCcw, Send, Square } from "lucide-react";
+import { Check, GraduationCap, RotateCcw, Send, Shuffle, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useDailyReading } from "../components/daily-reading";
@@ -58,13 +58,36 @@ export function LectureRoom() {
     );
   }
 
+  if (r.book.format === "paper") {
+    return (
+      <>
+        <PageTitle sub="Be taught the day's reading">Lecture Room</PageTitle>
+        <Card className="flex gap-3 p-4">
+          <div className="w-14 shrink-0"><Cover book={r.book} /></div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold leading-tight">{r.book.title}</p>
+            <p className="mt-1 text-[13px] text-muted">
+              Today's reading is from a paper book, so there is nothing here for Lima to read from —
+              the words are on your shelf, not on your device. Read it yourself and mark it done, or
+              have her teach a different book today.
+            </p>
+            {r.canSwap && (
+              <Button className="mt-3" onClick={r.another}><Shuffle size={14} /> Another book for today</Button>
+            )}
+          </div>
+        </Card>
+      </>
+    );
+  }
+
   return <Lecture key={r.pick.id + r.pick.bookId} pick={r.pick} book={r.book} alreadyRead={r.done} />;
 }
 
 function Lecture({ pick, book, alreadyRead }: { pick: DailyPick; book: Book; alreadyRead: boolean }) {
   const confirm = useConfirm();
   const allTurns = useColl("lectures");
-  const turns = useMemo(() => turnsFor(pick.id), [allTurns, pick.id]); // eslint-disable-line
+  // allTurns is what makes this recompute; turnsFor reads the same store.
+  const turns = useMemo(() => turnsFor(pick.id), [allTurns, pick.id]);
   const [source, setSource] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);

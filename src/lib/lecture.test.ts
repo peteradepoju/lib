@@ -118,3 +118,36 @@ describe("questions do not carry the lecture along", () => {
     expect(lecturePrompt(book(), pick(), source, turnsFor("2026-03-01"))).toMatch(/Teach part 2 of about 4/);
   });
 });
+
+describe("the lecture sent back to Lima", () => {
+  const turn = (i: number, role: "lima" | "me", answer = false) =>
+    ({ id: `t${i}`, pickId: "d", bookId: "b1", role, text: `turn ${i}`, at: i, ...(answer ? { answer: true } : {}) });
+
+  it("sends the lot while the lecture is short", async () => {
+    const { transcriptForPrompt } = await import("./lecture");
+    const turns = [turn(1, "lima"), turn(2, "me"), turn(3, "lima", true)];
+    expect(transcriptForPrompt(turns, 6)).toHaveLength(3);
+  });
+
+  it("keeps the opening and the most recent, once it is long", async () => {
+    const { transcriptForPrompt } = await import("./lecture");
+    const turns = [turn(1, "lima"), ...Array.from({ length: 12 }, (_, i) => turn(i + 2, i % 2 ? "lima" : "me", true))];
+    const sent = transcriptForPrompt(turns, 6);
+    expect(sent).toHaveLength(7);
+    expect(sent[0].id).toBe("t1");               // the opening, where she said what the reading covers
+    expect(sent.at(-1)!.id).toBe(turns.at(-1)!.id); // and where she is now
+  });
+
+  it("does not send the opening twice when it is still recent", async () => {
+    const { transcriptForPrompt } = await import("./lecture");
+    const turns = Array.from({ length: 7 }, (_, i) => turn(i + 1, i === 0 ? "lima" : "me"));
+    const sent = transcriptForPrompt(turns, 6);
+    expect(new Set(sent.map(t => t.id)).size).toBe(sent.length);
+  });
+
+  it("stops a long lecture from growing the prompt without end", async () => {
+    const { transcriptForPrompt } = await import("./lecture");
+    const many = Array.from({ length: 200 }, (_, i) => turn(i + 1, i % 2 ? "lima" : "me", true));
+    expect(transcriptForPrompt(many, 6).length).toBeLessThanOrEqual(7);
+  });
+});

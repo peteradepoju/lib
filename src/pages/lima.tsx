@@ -137,7 +137,8 @@ function Shelves({ books }: { books: Book[] }) {
     setIndexed(new Set(state.indexed));
     setChecked(true);
   };
-  useEffect(() => { void refresh(); }, [books.length]); // eslint-disable-line
+  // Re-checked whenever the shelves change, not only when a book is added or removed.
+  useEffect(() => { void refresh(); }, [books]);
 
   const readIt = async (b: Book) => {
     setWorking({ id: b.id, done: 0, total: 1 });
