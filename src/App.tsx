@@ -17,7 +17,7 @@ const Scanning = lazy(() => import("./pages/scanning").then(m => ({ default: m.S
 const Reserve = lazy(() => import("./pages/reserve").then(m => ({ default: m.Reserve })));
 const Office = lazy(() => import("./pages/office").then(m => ({ default: m.Office })));
 const Workshop = lazy(() => import("./pages/workshop").then(m => ({ default: m.Workshop })));
-const Study = lazy(() => import("./pages/rooms").then(m => ({ default: m.Study })));
+const Study = lazy(() => import("./pages/study").then(m => ({ default: m.Study })));
 
 function Opening() {
   return <div className="grid place-items-center py-24"><Spinner /></div>;

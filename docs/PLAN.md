@@ -54,8 +54,8 @@ no server).
 | 6 | Lecture Room ✅ | Needs 4 and 5 |
 | 7 | Print Room, Scanning, Reserve Storage ✅ | |
 | 8 | Office ✅ | Settings, import from Selah and Lumen, export, offline/PWA |
-| 9 | Workshop ✅ (26 of 33; the rest are the Office conversions, which belong with the Study) | The 32 PDF tools |
-| 10 | Study | Word, Excel, PowerPoint |
+| 9 | Workshop ✅ | The 32 PDF tools |
+| 10 | Study ✅ | Word, Excel, PowerPoint |
 
 Each phase ends deployed and usable. The library is readable from phase 3.
 

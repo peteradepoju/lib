@@ -72,15 +72,18 @@ and taking the library out — a backup that merges rather than overwrites when 
 your highlights as Markdown, your catalogue as a spreadsheet. It works with no connection at all:
 the shelves, your place, and any book already on the device.
 
-The Workshop is open, with twenty-six of its thirty-three tools working: merging, splitting,
-extracting, removing, reordering, rotating, cropping, compressing, repairing, PDF to JPG and back,
-PDF to Markdown, page numbers, watermarks, real password protection and unlocking, signing,
-redaction that actually removes the words, editing, forms, comparison, PDF/A, HTML to PDF, and —
-on your own Gemini key — OCR, summaries and translation. Every one of iLovePDF's thirty-two is on
-the bench. Nothing leaves the device except what you ask Lima to read.
+The Workshop holds all thirty-two of iLovePDF's tools and one of its own, and every one of them
+works: merging, splitting, extracting, removing, reordering, rotating, cropping, compressing,
+repairing, PDF to JPG and back, PDF to Markdown, page numbers, watermarks, real password protection
+and unlocking, signing, redaction that actually removes the words, editing, forms, comparison,
+PDF/A, HTML to PDF, the six conversions to and from Word, Excel and PowerPoint, and — on your own
+Gemini key — OCR, summaries and translation. Nothing leaves the device except what you ask Lima to
+read. Scan to PDF is there too; it has a room of its own.
 
-The seven still to come are the six Office conversions, which belong with the Study (Word, Excel
-and PowerPoint). See [docs/PLAN.md](docs/PLAN.md) for the whole plan.
+The Study opens, edits and saves .docx, .xlsx and .pptx, with a real formula engine for
+spreadsheets. What a round trip cannot carry is said before you start, not discovered afterwards.
+
+That is the whole of it. See [docs/PLAN.md](docs/PLAN.md) for how it was built.
 
 ## Run it
 

@@ -738,13 +738,82 @@ export const TOOLS: Tool[] = [
     },
   },
 
-  // ── Still with the Study ────────────────────────────────────────────────
-  { id: "pdf-to-word", name: "PDF to Word", group: "convert", icon: FileText, accepts: "pdf", blurb: "A PDF as a .docx you can edit.", soon: "With the Study, where the Office formats are handled." },
-  { id: "word-to-pdf", name: "Word to PDF", group: "convert", icon: FileText, accepts: "office", blurb: "A .docx as a PDF.", soon: "With the Study." },
-  { id: "pdf-to-excel", name: "PDF to Excel", group: "convert", icon: FileSpreadsheet, accepts: "pdf", blurb: "Tables out of a PDF into a spreadsheet.", soon: "With the Study." },
-  { id: "excel-to-pdf", name: "Excel to PDF", group: "convert", icon: FileSpreadsheet, accepts: "office", blurb: "A spreadsheet as a PDF.", soon: "With the Study." },
-  { id: "pdf-to-powerpoint", name: "PDF to PowerPoint", group: "convert", icon: Presentation, accepts: "pdf", blurb: "A PDF as slides.", soon: "With the Study." },
-  { id: "powerpoint-to-pdf", name: "PowerPoint to PDF", group: "convert", icon: Presentation, accepts: "office", blurb: "Slides as a PDF.", soon: "With the Study." },
+  // ── The Office formats ──────────────────────────────────────────────────
+  {
+    id: "pdf-to-word", name: "PDF to Word", group: "convert", icon: FileText, accepts: "pdf",
+    blurb: "A PDF as a .docx you can edit.",
+    limit: "A PDF records where ink went, not what it meant, so the shape of the document has to be guessed at: paragraphs come across, short lines that look like headings are taken for headings, and the styling does not survive. It is a document to work from, not a copy.",
+    options: [{ id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT }],
+    async run({ files, options, progress }) {
+      progress(0, 1, "reading the pages");
+      const { pdfToDocx } = await import("../office/convert");
+      const blob = await pdfToDocx(files[0].blob, files[0].name, options.pages);
+      progress(1, 1);
+      return { files: [{ name: named(files[0].name, "as a document", "docx"), blob }], message: `${size(blob.size)}. Open it in the Study to go on with it.` };
+    },
+  },
+  {
+    id: "word-to-pdf", name: "Word to PDF", group: "convert", icon: FileText, accepts: "office",
+    blurb: "A .docx as a PDF.",
+    limit: "The words, the headings, the lists and the quotes are laid out afresh in Times. The document's own fonts, its page setup, its headers and footers are not carried over — doing that properly needs the whole of Word, and this has a browser.",
+    async run({ files, progress }) {
+      progress(0, 1, "reading the document");
+      const { docxToPdf } = await import("../office/convert");
+      const blob = await docxToPdf(files[0].blob, files[0].name);
+      progress(1, 1);
+      return { files: [{ name: named(files[0].name, "as a PDF"), blob }], message: size(blob.size) + "." };
+    },
+  },
+  {
+    id: "pdf-to-excel", name: "PDF to Excel", group: "convert", icon: FileSpreadsheet, accepts: "pdf",
+    blurb: "Tables out of a PDF into a spreadsheet.",
+    limit: "Columns are found by where the gaps in each line are, which is how a table laid out with spacing was made in the first place. A table drawn with ruled lines and no spacing will not come apart as neatly. One sheet per page.",
+    options: [{ id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT }],
+    async run({ files, options, progress }) {
+      progress(0, 1, "reading the pages");
+      const { pdfToXlsx } = await import("../office/convert");
+      const blob = await pdfToXlsx(files[0].blob, files[0].name, options.pages);
+      progress(1, 1);
+      return { files: [{ name: named(files[0].name, "as a spreadsheet", "xlsx"), blob }], message: `${size(blob.size)}. Open it in the Study to tidy it up.` };
+    },
+  },
+  {
+    id: "excel-to-pdf", name: "Excel to PDF", group: "convert", icon: FileSpreadsheet, accepts: "office",
+    blurb: "A spreadsheet as a PDF.",
+    limit: "The values, sheet by sheet, laid out as a readable page. Cell borders, colours and charts are not drawn.",
+    async run({ files, progress }) {
+      progress(0, 1, "reading the spreadsheet");
+      const { xlsxToPdf } = await import("../office/convert");
+      const blob = await xlsxToPdf(files[0].blob, files[0].name);
+      progress(1, 1);
+      return { files: [{ name: named(files[0].name, "as a PDF"), blob }], message: size(blob.size) + "." };
+    },
+  },
+  {
+    id: "pdf-to-powerpoint", name: "PDF to PowerPoint", group: "convert", icon: Presentation, accepts: "pdf",
+    blurb: "A PDF as slides.",
+    limit: "A slide a page: the first line becomes the title and what follows becomes the slide's text. Pictures and layout do not come across.",
+    options: [{ id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT }],
+    async run({ files, options, progress }) {
+      progress(0, 1, "reading the pages");
+      const { pdfToPptx } = await import("../office/convert");
+      const blob = await pdfToPptx(files[0].blob, files[0].name, options.pages);
+      progress(1, 1);
+      return { files: [{ name: named(files[0].name, "as slides", "pptx"), blob }], message: `${size(blob.size)}. Open it in the Study to arrange it.` };
+    },
+  },
+  {
+    id: "powerpoint-to-pdf", name: "PowerPoint to PDF", group: "convert", icon: Presentation, accepts: "office",
+    blurb: "Slides as a PDF.",
+    limit: "A landscape page a slide, with its title and its words. Pictures, animations and the deck's own design are not drawn.",
+    async run({ files, progress }) {
+      progress(0, 1, "reading the deck");
+      const { pptxToPdf } = await import("../office/convert");
+      const blob = await pptxToPdf(files[0].blob, files[0].name);
+      progress(1, 1);
+      return { files: [{ name: named(files[0].name, "as a PDF"), blob }], message: size(blob.size) + "." };
+    },
+  },
   { id: "scan-to-pdf", name: "Scan to PDF", group: "convert", icon: ScanText, accepts: "images", many: true, blurb: "Photograph pages into a PDF.", soon: "Already built \u2014 it has a room of its own, under Scanning." },
 ];
 
