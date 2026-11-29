@@ -5,18 +5,10 @@ import { useGoogle } from "../lib/google";
 import { idb } from "../lib/idb";
 import type { Book } from "../lib/model";
 import { setSettings, useColl, useSettings } from "../lib/store";
+import { size } from "../lib/format";
 import { evictBook, onDeviceBooks, restoreBook } from "../lib/sync";
 import { Button, Card, Empty, PageTitle, Progress, SectionTitle, cn, toast, useConfirm } from "../components/ui";
 import { Cover } from "../components/cover";
-
-/** Bytes a person would read, rather than a number with six digits in it. */
-export function size(bytes: number): string {
-  if (bytes <= 0) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1048576).toFixed(1)} MB`;
-  return `${(bytes / 1073741824).toFixed(2)} GB`;
-}
 
 /**
  * Reserve Storage. A book you are not reading now stays in your Drive but comes off this device,

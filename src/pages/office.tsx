@@ -12,7 +12,7 @@ import { connect, signOut, useGoogle } from "../lib/google";
 import { folderUrl } from "../lib/drive";
 import { setSettings, useColl, useSettings } from "../lib/store";
 import { forgetSyncMeta, syncNow, useSync } from "../lib/sync";
-import { size } from "./reserve";
+import { size } from "../lib/format";
 import { Install } from "../components/install";
 import { LimaKey } from "../components/lima-key";
 import { Button, Card, PageTitle, SectionTitle, cn, toast, useConfirm } from "../components/ui";

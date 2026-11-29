@@ -16,7 +16,7 @@ const PrintRoom = lazy(() => import("./pages/print").then(m => ({ default: m.Pri
 const Scanning = lazy(() => import("./pages/scanning").then(m => ({ default: m.Scanning })));
 const Reserve = lazy(() => import("./pages/reserve").then(m => ({ default: m.Reserve })));
 const Office = lazy(() => import("./pages/office").then(m => ({ default: m.Office })));
-const Workshop = lazy(() => import("./pages/rooms").then(m => ({ default: m.Workshop })));
+const Workshop = lazy(() => import("./pages/workshop").then(m => ({ default: m.Workshop })));
 const Study = lazy(() => import("./pages/rooms").then(m => ({ default: m.Study })));
 
 function Opening() {
