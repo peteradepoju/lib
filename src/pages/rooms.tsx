@@ -2,6 +2,7 @@ import { FolderTree } from "lucide-react";
 import { Button, Card, Empty, PageTitle, SectionTitle, cn } from "../components/ui";
 import { setSettings, useSettings } from "../lib/store";
 import { PAGE_CHOICES } from "../lib/daily";
+import { LimaKey } from "../components/lima-key";
 import { connect, useGoogle } from "../lib/google";
 
 // The rooms that are not open yet. Each says what it will do and when, so the shape of the
@@ -22,7 +23,6 @@ export const Scanning = () => <Soon title="Scanning" sub="Bring paper in" what="
 export const Workshop = () => <Soon title="Workshop" sub="32 tools for PDFs" what="Merge, split, organise, rotate, crop, number, watermark, compress, protect, unlock, repair, sign, redact, compare, OCR, convert to and from Word, Excel, PowerPoint, JPG, Markdown and PDF/A — on books already on your shelves or on files you drop in. Phase 9." />;
 export const Study = () => <Soon title="Study" sub="Word, Excel and PowerPoint" what="Read and edit .docx, .xlsx and .pptx, with a real formula engine for spreadsheets. They become catalogued items like books, searchable by Lima. Phase 10." />;
 export const Reserve = () => <Soon title="Reserve Storage" sub="Kept back, not lost" what="Books you are not reading now stay in your Drive but come off this device to free space. The shelf still shows them; opening one fetches it again. Phase 7." />;
-export const Lima = () => <Soon title="Lima" sub="Your librarian" what="Summarise or explain what you are reading, answer questions across every book you own with book and page cited, work through a whole chapter, and suggest what to read next. Phase 5." />;
 
 export function Office() {
   const s = useSettings();
@@ -48,6 +48,8 @@ export function Office() {
           </div>
         )}
       </Card>
+      <SectionTitle>Lima</SectionTitle>
+      <div className="mb-6"><LimaKey /></div>
       <SectionTitle>Reading</SectionTitle>
       <Card className="mb-6 divide-y divide-border">
         <Toggle label="Today's reading" hint="A few pages chosen for you each day, the same on every device."

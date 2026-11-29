@@ -50,7 +50,7 @@ no server).
 | 2 | Catalogue ✅ | Books, sections, shelves, covers, PDF/EPUB import, the bookshelf |
 | 3 | Reader + Reading Room ✅ | Both engines, highlights, bookmarks, in-book search, themes, read aloud |
 | 4 | Daily reading + stats ✅ | The rotation, streak, heatmap, yearly goal |
-| 5 | Lima | Key setup, page-level help, then the index and catalogue-wide search |
+| 5 | Lima ✅ | Key setup, page-level help, then the index and catalogue-wide search |
 | 6 | Lecture Room | Needs 4 and 5 |
 | 7 | Print Room, Scanning, Reserve Storage | |
 | 8 | Office | Settings, import from Selah and Lumen, export, offline/PWA |

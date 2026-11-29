@@ -6,6 +6,8 @@ import { useColl } from "../../lib/store";
 import { Spinner, cn, toast } from "../ui";
 import { HighlightEditor, HighlightList, SelectionBar } from "./marks";
 import { ReaderChrome, type Panel } from "./chrome";
+import { LimaPanel, type LimaAsk } from "./lima-panel";
+import { hasKey } from "../../lib/gemini";
 
 // A reflowable book, set in real columns: a page turn moves by a page, not by a scroll. On a wide
 // screen it opens into a two-page spread, the way a book does.
@@ -50,6 +52,8 @@ export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel
   const [jump, setJump] = useState(0);
   const [sel, setSel] = useState<Sel | null>(null);
   const [openHl, setOpenHl] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [limaAsk, setLimaAsk] = useState<LimaAsk | null>(null);
+  const limaReady = hasKey();
 
   const rows = useColl("highlights");
   const highlights = useMemo(() => rows.filter(h => h.bookId === book.id).sort((a, b) => a.page - b.page || a.at - b.at), [rows, book.id]);
@@ -262,6 +266,8 @@ export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel
             </div>
           ),
           highlights: <HighlightList book={book} highlights={highlights} onGo={goToHighlight} />,
+          lima: <LimaPanel book={book} page={pageNow} ask={limaAsk} setAsk={setLimaAsk}
+            pageText={async () => chapters[ch]?.paras.join("\n\n") ?? ""} />,
         }}>
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ background: bg, color: fg }}>
         {!chapter ? <div className="grid h-full place-items-center"><Spinner /></div> : (
@@ -303,7 +309,13 @@ export function TextReader({ book, doc, theme, setTheme, onPage, panel, setPanel
       </ReaderChrome>
 
       {sel && <SelectionBar x={sel.x} y={sel.y} text={sel.text} reference={reference}
-        onPick={makeHighlight} onDismiss={() => { document.getSelection()?.removeAllRanges(); setSel(null); }} />}
+        onPick={makeHighlight} onDismiss={() => { document.getSelection()?.removeAllRanges(); setSel(null); }}
+        onExplain={limaReady ? () => {
+          setLimaAsk({ id: Date.now(), task: "explain", page: pageNow, selection: sel.text });
+          setPanel("lima");
+          document.getSelection()?.removeAllRanges();
+          setSel(null);
+        } : undefined} />}
       {openHl && openHighlight && <HighlightEditor hl={openHighlight} x={openHl.x} y={openHl.y} reference={reference} onClose={() => setOpenHl(null)} />}
     </>
   );

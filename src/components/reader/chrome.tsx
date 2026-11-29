@@ -1,6 +1,6 @@
 import {
   ArrowLeft, Bookmark, BookmarkCheck, ChevronDown, ChevronUp, Download, Highlighter, List, Maximize,
-  Minus, Moon, PanelLeft, Plus, Search, Square, Sun, Volume2, X,
+  Minus, Moon, PanelLeft, Plus, Search, Sparkles, Square, Sun, Volume2, X,
 } from "lucide-react";
 import { Link } from "react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -10,7 +10,7 @@ import { bookFile } from "../../lib/sync";
 import { cn, toast } from "../ui";
 import type { PageTheme } from "./pdf-page";
 
-export type Panel = "contents" | "pages" | "highlights" | "bookmarks" | "find";
+export type Panel = "contents" | "pages" | "highlights" | "bookmarks" | "find" | "lima";
 
 const NEXT_THEME: Record<PageTheme, PageTheme> = { paper: "sepia", sepia: "night", night: "paper" };
 const THEME_LABEL: Record<PageTheme, string> = { paper: "Sepia pages", sepia: "Night pages", night: "Normal pages" };
@@ -56,7 +56,7 @@ export function ReaderChrome({ book, page, total, onGo, theme, setTheme, panel, 
 
   // Bookmarks are drawn here rather than passed in, so they are always offered; the rest appear
   // only when the reader in use has something to put in them.
-  const tabs: [Panel, string][] = ([["contents", "Contents"], ["pages", "Pages"], ["highlights", "Highlights"], ["bookmarks", "Bookmarks"], ["find", "Find"]] as [Panel, string][])
+  const tabs: [Panel, string][] = ([["contents", "Contents"], ["pages", "Pages"], ["highlights", "Highlights"], ["bookmarks", "Bookmarks"], ["find", "Find"], ["lima", "Lima"]] as [Panel, string][])
     .filter(([k]) => k === "bookmarks" || panels[k] !== undefined);
 
   return (
@@ -106,6 +106,7 @@ export function ReaderChrome({ book, page, total, onGo, theme, setTheme, panel, 
           {bookmarked ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
         </Icon>
         <Icon label="Bookmarks" on={() => toggle("bookmarks")} active={panel === "bookmarks"}><List size={15} /></Icon>
+        {panels.lima !== undefined && <Icon label="Ask Lima about this page" on={() => toggle("lima")} active={panel === "lima"}><Sparkles size={15} /></Icon>}
         <Icon label={THEME_LABEL[theme]} on={() => setTheme(NEXT_THEME[theme])}>
           {theme === "night" ? <Moon size={15} /> : theme === "sepia" ? <span className="size-3.5 rounded-full border border-[#8a6d3b] bg-[#f1e4c6]" /> : <Sun size={15} />}
         </Icon>

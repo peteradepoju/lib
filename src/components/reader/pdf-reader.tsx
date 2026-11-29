@@ -7,6 +7,8 @@ import { Button, Spinner, cn, toast } from "../ui";
 import { HighlightEditor, HighlightList, SelectionBar } from "./marks";
 import { PdfPage, clearFound, type PageTheme } from "./pdf-page";
 import { ReaderChrome, type Panel } from "./chrome";
+import { LimaPanel, type LimaAsk } from "./lima-panel";
+import { hasKey } from "../../lib/gemini";
 
 const GAP = 14, PAD = 16;
 
@@ -38,6 +40,8 @@ export function PdfReader({ book, pdf, theme, setTheme, onPage, panel, setPanel,
   const [openHl, setOpenHl] = useState<{ id: string; x: number; y: number } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [find, setFind] = useState({ text: "", page: null as number | null, idx: 0 });
+  const [limaAsk, setLimaAsk] = useState<LimaAsk | null>(null);
+  const limaReady = hasKey();
 
   const highlights = useHighlights(book.id);
   const byPage = useMemo(() => {
@@ -234,6 +238,7 @@ export function PdfReader({ book, pdf, theme, setTheme, onPage, panel, setPanel,
           pages: <Thumbs pdf={pdf} page={page} goTo={n => goTo(n)} />,
           highlights: <HighlightList book={book} highlights={highlights} onGo={h => { goTo(h.page); setFlash(h.id); setPanel(null); }} />,
           find: <FindPanel total={N} pageText={pageText} goTo={n => goTo(n)} find={find} setFind={setFind} />,
+          lima: <LimaPanel book={book} page={page} pageText={pageText} ask={limaAsk} setAsk={setLimaAsk} />,
         }}>
         <div ref={scroller} onScroll={onScroll} onClick={onClick} className="min-h-0 min-w-0 flex-1 overflow-auto"
         style={{ background: theme === "night" ? "#0d0d0f" : theme === "sepia" ? "#e9e0c9" : "var(--surface-3)" }}>
@@ -251,7 +256,13 @@ export function PdfReader({ book, pdf, theme, setTheme, onPage, panel, setPanel,
       </ReaderChrome>
 
       {sel && <SelectionBar x={sel.x} y={sel.y} text={sel.text} reference={reference}
-        onPick={makeHighlights} onDismiss={() => { document.getSelection()?.removeAllRanges(); setSel(null); }} />}
+        onPick={makeHighlights} onDismiss={() => { document.getSelection()?.removeAllRanges(); setSel(null); }}
+        onExplain={limaReady ? () => {
+          setLimaAsk({ id: Date.now(), task: "explain", page: [...sel.texts.keys()][0] ?? page, selection: sel.text });
+          setPanel("lima");
+          document.getSelection()?.removeAllRanges();
+          setSel(null);
+        } : undefined} />}
       {openHl && openHighlight && <HighlightEditor hl={openHighlight} x={openHl.x} y={openHl.y} reference={reference} onClose={() => setOpenHl(null)} />}
     </>
   );

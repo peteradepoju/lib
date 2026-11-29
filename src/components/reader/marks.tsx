@@ -1,4 +1,4 @@
-import { Copy, StickyNote, Trash2, X } from "lucide-react";
+import { Copy, Sparkles, StickyNote, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { HL_COLORS, colorHex, type Book, type Highlight } from "../../lib/model";
 import { removeHighlight, setHighlightColor, setHighlightNote } from "../../lib/reading";
@@ -13,9 +13,11 @@ export function anchor(x: number, y: number, w: number, h: number) {
 }
 
 /** The bar that appears over a selection: pick a colour, add a note, or copy it with its reference. */
-export function SelectionBar({ x, y, text, reference, onPick, onDismiss }: {
+export function SelectionBar({ x, y, text, reference, onPick, onDismiss, onExplain }: {
   x: number; y: number; text: string; reference: string;
   onPick: (color: string, note?: string) => void; onDismiss: () => void;
+  /** Offered only when Lima has a key; selecting words is also how you ask her about them. */
+  onExplain?: () => void;
 }) {
   const [noting, setNoting] = useState(false);
   const [note, setNote] = useState("");
@@ -36,6 +38,10 @@ export function SelectionBar({ x, y, text, reference, onPick, onDismiss }: {
         <button title="Copy with the reference" aria-label="Copy with the reference"
           onClick={() => { void navigator.clipboard.writeText(`“${text}” — ${reference}`); toast.success("Copied"); onDismiss(); }}
           className="grid size-7 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg"><Copy size={14} /></button>
+        {onExplain && (
+          <button title="Have Lima explain this" aria-label="Have Lima explain this" onClick={onExplain}
+            className="grid size-7 place-items-center rounded-md text-accent hover:bg-accent-soft"><Sparkles size={14} /></button>
+        )}
       </div>
       {noting && (
         <form className="mt-1.5" onSubmit={e => { e.preventDefault(); onPick("yellow", note.trim() || undefined); }}>

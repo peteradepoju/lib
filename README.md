@@ -53,7 +53,12 @@ Today's Reading picks a few pages for you each day — the same pages on every d
 between the books you have on the go — and the Reading Room shows how it is going: your streak, the
 year's books against your goal, and an eighteen-week map of the days you read.
 
-Next is Lima, the librarian. See [docs/PLAN.md](docs/PLAN.md) for the whole plan.
+Lima is in. She reads your books here on your device and remembers what is in them, so you can ask
+where you read about something and get the book and page back. While you are reading she will sum up
+the page, answer a question about it, or put a passage you selected into plainer words. Only the few
+passages that bear on what you asked are ever sent to Google, on your own key.
+
+Next is the Lecture Room. See [docs/PLAN.md](docs/PLAN.md) for the whole plan.
 
 ## Run it
 
