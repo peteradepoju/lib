@@ -17,7 +17,6 @@ function Soon({ title, sub, what }: { title: string; sub: string; what: string }
   );
 }
 
-export const LectureRoom = () => <Soon title="Lecture Room" sub="Lima teaches the day's reading" what="When you miss a day, or a book is heavy going, Lima takes you through the day's pages chapter by chapter, in turns, with questions both ways. Phase 6, once Today's Reading and Lima are in place." />;
 export const PrintRoom = () => <Soon title="Print Room" sub="Pages, chapters and highlights" what="Choose a page range, a chapter, or your highlights from a book, and get a clean PDF to print or keep. Phase 7." />;
 export const Scanning = () => <Soon title="Scanning" sub="Bring paper in" what="Photograph a page or drop in a file; it is straightened, read with OCR, and filed in the library as something you can read, highlight and search. Phase 7." />;
 export const Workshop = () => <Soon title="Workshop" sub="32 tools for PDFs" what="Merge, split, organise, rotate, crop, number, watermark, compress, protect, unlock, repair, sign, redact, compare, OCR, convert to and from Word, Excel, PowerPoint, JPG, Markdown and PDF/A — on books already on your shelves or on files you drop in. Phase 9." />;

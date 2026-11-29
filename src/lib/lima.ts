@@ -1,4 +1,5 @@
 import { bookDoc } from "./actions";
+import { epubPages } from "./books/epub";
 import { openPdf, pageText } from "./books/pdf";
 import { ask, type AskOptions } from "./gemini";
 import type { Book } from "./model";
@@ -24,24 +25,42 @@ const reference = (b: Pick<Book, "title" | "author">) => `${b.title}${b.author ?
 const PDF_PAGES_PER_PASSAGE = 1;
 const TEXT_WORDS_PER_PASSAGE = 320;
 
-/** Breaks a reflowable book into passages, keeping the chapter each came from. */
+const countWords = (s: string) => s.match(/\S+/g)?.length ?? 0;
+
+/**
+ * The page a word offset falls on, worked out exactly as the reader works it out. A reflowable
+ * book has no pages of its own, so both have to agree on the same invented ones — otherwise Lima
+ * cites page 8 and the link opens page 9, drifting further the deeper into the book you go.
+ */
+export const pageAtWord = (wordsBefore: number, totalWords: number, totalPages: number) =>
+  Math.max(1, Math.min(totalPages, Math.round((wordsBefore / Math.max(1, totalWords)) * totalPages) + 1));
+
+/**
+ * Breaks a reflowable book into passages, keeping the chapter each came from and giving each the
+ * page the reader would show for it.
+ */
 export function passagesFromChapters(chapters: { title: string; paras: string[] }[], wordsPer = TEXT_WORDS_PER_PASSAGE): Passage[] {
+  const totalWords = chapters.reduce((n, c) => n + c.paras.reduce((m, p) => m + countWords(p), 0), 0);
+  const totalPages = epubPages(totalWords);
   const out: Passage[] = [];
-  let page = 1;
-  chapters.forEach(ch => {
-    let buf: string[] = [], words = 0;
+  let before = 0;
+
+  for (const ch of chapters) {
+    let buf: string[] = [], words = 0, startedAt = before;
     const flush = () => {
       if (!buf.length) return;
-      out.push({ page: page++, text: buf.join(" "), label: ch.title });
+      out.push({ page: pageAtWord(startedAt, totalWords, totalPages), text: buf.join(" "), label: ch.title });
+      before = startedAt + words;
+      startedAt = before;
       buf = []; words = 0;
     };
     for (const p of ch.paras) {
       buf.push(p);
-      words += p.match(/\S+/g)?.length ?? 0;
+      words += countWords(p);
       if (words >= wordsPer) flush();
     }
     flush();
-  });
+  }
   return out;
 }
 

@@ -100,7 +100,10 @@ describe("cutting a reflowable book into passages", () => {
       { title: "Two", paras: [long(100)] },
     ], 320);
     expect(out.map(p => p.label)).toEqual(["One", "One", "Two"]);
-    expect(out.map(p => p.page)).toEqual([1, 2, 3]);
+    // Pages follow where the words actually are, so they climb but need not climb by one:
+    // a short chapter can share a page with the one before it, exactly as the reader shows it.
+    expect(out[0].page).toBe(1);
+    expect(out.map(p => p.page)).toEqual([...out.map(p => p.page)].sort((a, b) => a - b));
   });
 
   it("does not drop the last few paragraphs of a chapter", async () => {
@@ -136,5 +139,44 @@ describe("spreading the answer across the shelves", () => {
     const hits = searchIndexes([many], "grace", 10, 3);
     const seen = hits.map(h => `${h.bookId}:${h.passage.page}`);
     expect(new Set(seen).size).toBe(seen.length);
+  });
+});
+
+describe("the pages Lima cites and the pages the reader shows", () => {
+  /** The reader's own arithmetic, repeated here so the two are held to the same rule. */
+  const readerPage = (wordsBefore: number, totalWords: number, totalPages: number) =>
+    Math.max(1, Math.min(totalPages, Math.round((wordsBefore / totalWords) * totalPages) + 1));
+
+  it("agree all the way through a long book", async () => {
+    const { passagesFromChapters } = await import("./lima");
+    const { epubPages } = await import("./books/epub");
+    const para = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
+    // Chapters of uneven length, which is what pulled the two apart before.
+    const chapters = [
+      { title: "One", paras: Array.from({ length: 12 }, () => para(170)) },
+      { title: "Two", paras: Array.from({ length: 5 }, () => para(90)) },
+      { title: "Three", paras: Array.from({ length: 20 }, () => para(200)) },
+    ];
+    const totalWords = chapters.reduce((n, c) => n + c.paras.reduce((m, p) => m + p.split(" ").length, 0), 0);
+    const totalPages = epubPages(totalWords);
+    const passages = passagesFromChapters(chapters);
+
+    // Walk the book, tracking the real word offset of each passage.
+    let before = 0;
+    for (const p of passages) {
+      expect(p.page).toBe(readerPage(before, totalWords, totalPages));
+      before += p.text.split(" ").length;
+    }
+  });
+
+  it("never cites a page beyond the end of the book", async () => {
+    const { passagesFromChapters } = await import("./lima");
+    const { epubPages } = await import("./books/epub");
+    const chapters = [{ title: "Only", paras: Array.from({ length: 40 }, () => Array.from({ length: 200 }, (_, i) => `w${i}`).join(" ")) }];
+    const totalPages = epubPages(40 * 200);
+    for (const p of passagesFromChapters(chapters)) {
+      expect(p.page).toBeGreaterThanOrEqual(1);
+      expect(p.page).toBeLessThanOrEqual(totalPages);
+    }
   });
 });

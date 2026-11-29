@@ -110,6 +110,12 @@ export interface LectureTurn {
   pickId: string;
   bookId: string;
   role: "lima" | "me";
+  /**
+   * True when Lima is answering something you stopped her to ask, rather than teaching the next
+   * part. Without this, asking questions would carry the lecture to its end without her having
+   * taught any more of it.
+   */
+  answer?: boolean;
   text: string;
   at: number;
   deleted?: boolean;

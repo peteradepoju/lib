@@ -1,11 +1,12 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { Shell } from "./components/shell";
 import { ConfirmProvider, Toaster } from "./components/ui";
-import { LectureRoom, Office, PrintRoom, Reserve, Scanning, Study, Workshop } from "./pages/rooms";
+import { Office, PrintRoom, Reserve, Scanning, Study, Workshop } from "./pages/rooms";
 import { Catalogue } from "./pages/catalogue";
 import { ReadingRoom } from "./pages/reading-room";
 import { Read } from "./pages/read";
 import { Lima } from "./pages/lima";
+import { LectureRoom } from "./pages/lecture";
 
 export default function App() {
   return (

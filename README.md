@@ -58,7 +58,12 @@ where you read about something and get the book and page back. While you are rea
 the page, answer a question about it, or put a passage you selected into plainer words. Only the few
 passages that bear on what you asked are ever sent to Google, on your own key.
 
-Next is the Lecture Room. See [docs/PLAN.md](docs/PLAN.md) for the whole plan.
+The Lecture Room is open too. When you could not read the day's pages, Lima teaches them instead —
+a part at a time, with a question at the end of each, and you can stop her to ask anything. Being
+taught the reading counts as having done it.
+
+Next are the Print Room, Scanning and Reserve Storage. See [docs/PLAN.md](docs/PLAN.md) for the
+whole plan.
 
 ## Run it
 
