@@ -1,7 +1,10 @@
 import { BookOpen, Check, Flame, MoreHorizontal, Shuffle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { alignReading, minutesFor, pageCount, pickReading, readingDone, resumePage, today, PAGE_CHOICES } from "../lib/daily";
+import {
+  alignReading, dayBooks, dayDone, dayMinutes, dayPages, nextStint, pagesForMinutes,
+  pickFromStints, pickReading, planDay, readingDone, resumePage, stintsOf, today, MINUTE_CHOICES,
+} from "../lib/daily";
 import { localDay, type DailyPick } from "../lib/model";
 import { logReading, readDays, readingStreak, saveProgress } from "../lib/reading";
 import { create, get, put, setSettings, useColl, useSettings } from "../lib/store";
@@ -27,17 +30,40 @@ export function useDailyReading() {
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", wake); };
   }, []);
 
+  const parts = useColl("parts");
   const stored = picks.find(p => p.id === day);
   const book = stored ? books.find(b => b.id === stored.bookId) : undefined;
+  const pages = pagesForMinutes(s.minutesPerDay);
 
-  // A new day, or the picked book is gone: choose today's pages.
+  /**
+   * Today's reading. Parts first — a day that ends where the content ends — and a plain run of
+   * pages only when no book on the shelf has been mapped yet.
+   */
+  const choose = (skip: string[] = []) =>
+    pickFromStints(day, planDay(books, parts, day, s.minutesPerDay, skip), books)
+    ?? pickReading(books, day, pages, skip);
+
+  // A new day, or the picked book is gone: choose today's reading.
   useEffect(() => {
     if (!s.dailyOn) return;
     if (stored && book) return;
-    const next = pickReading(books, day, s.pagesPerDay);
+    const next = choose();
     if (next && !get("daily", next.id)) create("daily", next);
-    else if (next && stored && !book) put("daily", day, { bookId: next.bookId, from: next.from, to: next.to, kind: next.kind });
-  }, [s.dailyOn, s.pagesPerDay, stored, book, books, day]);
+    else if (next && stored && !book) put("daily", day, { bookId: next.bookId, from: next.from, to: next.to, stints: next.stints, kind: next.kind });
+  }, [s.dailyOn, s.minutesPerDay, stored, book, books, parts, day]);
+
+  /**
+   * A day chosen by page count before its book was mapped should become a day of parts once it
+   * has been — otherwise mapping a book does nothing until tomorrow, which looks broken.
+   */
+  useEffect(() => {
+    if (!s.dailyOn || !stored || stored.stints?.length) return;
+    if (log.some(r => r.day === day && (r.seconds > 0 || r.pages > 0))) return;
+    const planned = pickFromStints(day, planDay(books, parts, day, s.minutesPerDay), books);
+    if (planned && planned.stints?.length) {
+      put("daily", day, { bookId: planned.bookId, from: planned.from, to: planned.to, stints: planned.stints, kind: planned.kind });
+    }
+  }, [s.dailyOn, stored, books, parts, log, day, s.minutesPerDay]);
 
   const pagesToday = useMemo(
     () => (stored ? log.filter(r => r.day === day && r.bookId === stored.bookId).reduce((n, r) => n + r.pages, 0) : 0),
@@ -48,47 +74,61 @@ export function useDailyReading() {
     [log, day],
   );
 
-  // Keep today's pages in step with where you actually are, until you have read today.
+  // Keep today's pages in step with where you actually are, until you have read today. Only for a
+  // day counted in pages: a day of parts is already fixed to where the content begins and ends.
   useEffect(() => {
-    if (!stored || !book) return;
+    if (!stored || !book || stored.stints?.length) return;
     const bookReadToday = log.some(r => r.day === day && r.bookId === stored.bookId && (r.seconds > 0 || r.pages > 0));
-    const next = alignReading(stored, book, bookReadToday, s.pagesPerDay);
+    const next = alignReading(stored, book, bookReadToday, pages);
     if (next) put("daily", day, { from: next.from, to: next.to, kind: next.kind });
-  }, [stored, book, log, day, s.pagesPerDay]);
+  }, [stored, book, log, day, pages]);
 
   const streak = useMemo(() => readingStreak(readDays(), day), [log, day]);
-  const done = !!stored && readingDone(stored, book, pagesToday);
+  const done = !!stored && (stored.stints?.length ? dayDone(stored, books) : readingDone(stored, book, pagesToday));
 
   /** Another book for today. Only offered when there is another one to move to. */
   const another = () => {
     if (!stored) return;
-    const next = pickReading(books, day, s.pagesPerDay, [stored.bookId]);
-    if (next && next.bookId !== stored.bookId) put("daily", day, { bookId: next.bookId, from: next.from, to: next.to, kind: next.kind });
+    const next = choose([stored.bookId]);
+    if (next && next.bookId !== stored.bookId) {
+      put("daily", day, { bookId: next.bookId, from: next.from, to: next.to, stints: next.stints, kind: next.kind });
+    }
   };
-  const canSwap = !!stored && pickReading(books, day, s.pagesPerDay, [stored.bookId])?.bookId !== stored.bookId;
+  const canSwap = !!stored && choose([stored.bookId])?.bookId !== stored.bookId;
 
-  const setPages = (pages: number) => {
-    setSettings({ pagesPerDay: pages });
-    if (stored && book) put("daily", day, { to: Math.min(book.pages ?? stored.to, stored.from + Math.max(1, pages) - 1) });
+  /** A different length of day. It re-plans, because the length is what decides how much fits. */
+  const setMinutes = (minutes: number) => {
+    setSettings({ minutesPerDay: minutes });
+    if (!stored) return;
+    const next = pickFromStints(day, planDay(books, parts, day, minutes), books)
+      ?? (book ? { ...stored, to: Math.min(book.pages ?? stored.to, stored.from + pagesForMinutes(minutes) - 1), stints: undefined } : null);
+    if (next) put("daily", day, { bookId: next.bookId, from: next.from, to: next.to, stints: next.stints ?? [], kind: next.kind });
   };
 
-  return { pick: stored as DailyPick | undefined, book, done, streak, readToday, pagesToday, another, canSwap, setPages, on: s.dailyOn, day };
+  return {
+    pick: stored as DailyPick | undefined, book, done, streak, readToday, pagesToday,
+    another, canSwap, setMinutes, on: s.dailyOn, day, books,
+  };
 }
 
 export function DailyReadingCard({ compact }: { compact?: boolean }) {
   const r = useDailyReading();
   if (!r.on) return compact ? null : <TurnedOff />;
   if (!r.pick || !r.book) return null;
-  const { pick, book } = r;
-  const range = pick.from === pick.to ? `Page ${pick.from}` : `Pages ${pick.from}–${pick.to}`;
-  const href = `/read/${book.id}?page=${resumePage(pick, book)}`;
+  const { pick, books } = r;
+  const stints = stintsOf(pick);
+  // The stretch to carry on with, which is where the cover and the button point.
+  const go = nextStint(pick, books) ?? stints[0];
+  const book = books.find(b => b.id === go.bookId) ?? r.book;
   const paper = book.format === "paper";
+  const href = `/read/${book.id}?page=${resumePage(go, book)}`;
+  const named = stints.some(st => st.title);
 
   /** A paper book has nothing to open, so today is marked by saying you read it. */
   const markPaperRead = () => {
-    const to = Math.min(book.pages ?? pick.to, pick.to);
+    const to = Math.min(book.pages ?? go.to, go.to);
     saveProgress(book.id, Math.min((book.pages ?? to), to + 1));
-    logReading(book.id, 0, pageCount(pick));
+    logReading(book.id, 0, go.to - go.from + 1);
     toast.success("Marked as read. Well done.");
   };
 
@@ -104,7 +144,7 @@ export function DailyReadingCard({ compact }: { compact?: boolean }) {
           </span>
         )}
         <span className="flex-1" />
-        {!compact && <Settings onSwap={r.canSwap ? r.another : undefined} onPages={r.setPages} />}
+        {!compact && <Settings onSwap={r.canSwap ? r.another : undefined} onMinutes={r.setMinutes} />}
       </div>
       <div className="flex gap-3">
         <Link to={paper ? "/catalogue" : href} className={cn("shrink-0", compact ? "w-12" : "w-16 sm:w-20")}>
@@ -113,8 +153,32 @@ export function DailyReadingCard({ compact }: { compact?: boolean }) {
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold leading-tight">{book.title}</p>
           <p className="mt-0.5 text-[12.5px] text-muted">
-            {pick.kind === "start" ? "Start a new book · " : ""}{range}{book.pages ? ` of ${book.pages}` : ""} · about {minutesFor(pick)} min
+            {pick.kind === "start" ? "Start a new book · " : ""}
+            {dayPages(pick)} page{dayPages(pick) === 1 ? "" : "s"}
+            {dayBooks(pick).length > 1 ? ` from ${dayBooks(pick).length} books` : ""} · about {dayMinutes(pick)} min
           </p>
+          {/* What the day covers, not where it stops. The point of parts is that this can be said. */}
+          {named && !compact && (
+            <ul className="mt-2 space-y-1">
+              {stints.map((st, i) => {
+                const b = books.find(x => x.id === st.bookId);
+                const read = !!b && (b.page || 1) > st.to;
+                return (
+                  <li key={`${st.bookId}:${st.from}:${i}`} className="flex items-baseline gap-1.5 text-[12.5px]">
+                    {read
+                      ? <Check size={12} className="shrink-0 translate-y-0.5 text-success" />
+                      : <span className="shrink-0 translate-y-[-1px] text-faint">·</span>}
+                    <span className={cn("min-w-0", read ? "text-faint line-through" : "text-fg")}>
+                      {st.title ?? `Pages ${st.from}–${st.to}`}
+                    </span>
+                    <span className="shrink-0 text-faint">
+                      {dayBooks(pick).length > 1 && b ? `${b.title.slice(0, 18)} ` : ""}{st.from}–{st.to}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {r.done ? (
               <>
@@ -147,7 +211,7 @@ function TurnedOff() {
   );
 }
 
-function Settings({ onSwap, onPages }: { onSwap?: () => void; onPages: (n: number) => void }) {
+function Settings({ onSwap, onMinutes }: { onSwap?: () => void; onMinutes: (n: number) => void }) {
   const s = useSettings();
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -166,14 +230,17 @@ function Settings({ onSwap, onPages }: { onSwap?: () => void; onPages: (n: numbe
         <div className="fade-up absolute right-0 top-8 z-30 w-60 space-y-3 rounded-xl border border-border bg-surface p-3 shadow-float">
           {onSwap && <Button size="sm" className="w-full" onClick={() => { setOpen(false); onSwap(); }}><Shuffle size={13} /> Another book for today</Button>}
           <div>
-            <p className="eyebrow mb-1.5">Pages a day</p>
+            <p className="eyebrow mb-1.5">Minutes a day</p>
             <div className="flex gap-1">
-              {PAGE_CHOICES.map(n => (
-                <button key={n} onClick={() => onPages(n)}
+              {MINUTE_CHOICES.map(n => (
+                <button key={n} onClick={() => onMinutes(n)}
                   className={cn("h-7 flex-1 rounded-md border text-[12.5px]",
-                    s.pagesPerDay === n ? "border-accent bg-accent-soft font-medium text-accent" : "border-border text-muted hover:text-fg")}>{n}</button>
+                    s.minutesPerDay === n ? "border-accent bg-accent-soft font-medium text-accent" : "border-border text-muted hover:text-fg")}>{n}</button>
               ))}
             </div>
+            <p className="mt-1.5 text-[11.5px] text-faint">
+              A guide, not a limit. The day ends where the reading ends.
+            </p>
           </div>
           <button onClick={() => { setOpen(false); setSettings({ dailyOn: false }); }} className="text-[12px] text-danger hover:underline">
             Turn off today&apos;s reading

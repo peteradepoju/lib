@@ -17,7 +17,7 @@ Live: https://peteradepoju.github.io/lib/
 | --- | --- |
 | **Catalogue** | The shelves. Covers drawn from the book itself, progress on each, your own named and nestable sections, search |
 | **Reading Room** | The reader: real pages, zoom, contents, thumbnails, search in the book, eight highlight colours with notes, bookmarks, read aloud, paper/sepia/night — and a quiet full-screen mode with nothing else on screen |
-| **Lecture Room** | Lima teaches you the day's reading, chapter by chapter, in turns, with questions both ways — for when you missed a day or a book is heavy going |
+| **Lecture Room** | Lima teaches you the whole of the day's reading, a part at a time, with questions both ways — for when you missed a day or a book is heavy going |
 | **Print Room** | A page range, a chapter, or your highlights → a clean PDF to print or keep |
 | **Scanning** | Photograph a page or drop in a file; straightened, read with OCR, and filed as something you can read, highlight and search |
 | **Workshop** | All 32 PDF tools: merge, split, organise, rotate, crop, number, watermark, compress, protect, unlock, repair, sign, redact, compare, OCR, forms, and conversion to and from Word, Excel, PowerPoint, JPG, Markdown and PDF/A |
@@ -49,9 +49,18 @@ two-page spread on a wide screen. Highlight in eight colours with notes, bookmar
 book, follow its contents, switch between paper, sepia and night, have a page read aloud. Your place,
 your marks and the time you spend are kept and travel between your devices.
 
-Today's Reading picks a few pages for you each day — the same pages on every device, taking turns
-between the books you have on the go — and the Reading Room shows how it is going: your streak, the
-year's books against your goal, and an eighteen-week map of the days you read.
+Today's Reading ends where the reading ends. When Lima has read a book she also maps where it
+divides — a chapter, a section, one step of an argument — and the day is built from whole parts of
+it until it fills about the time you said you have. So a day stops at the end of something, never
+half way through a thought, and the card tells you what today covers by name rather than by page
+number. A day can hold several parts, and more than one book when one runs out. The same day shows
+on every device. If a book has not been mapped yet, it falls back to a plain run of pages.
+
+Then Lima asks about it. Once the day is read she puts three questions to you about what was in it,
+answers what you say, and leaves you with the one thing worth carrying away. There is no score.
+
+The Reading Room shows how it is going: your streak, the year's books against your goal, and an
+eighteen-week map of the days you read.
 
 Lima is in. She reads your books here on your device and remembers what is in them, so you can ask
 where you read about something and get the book and page back. While you are reading she will sum up

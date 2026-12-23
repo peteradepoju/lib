@@ -110,6 +110,22 @@ What was planned here is not quite what was built; this records what runs.
 Lumen's Library left alone until lib works, then removed in its own change · "Send a highlight to
 Selah's Saved" and "make a task in Cadence" kept · reading reminders as Google Calendar events.
 
+## Where a day ends
+
+A day used to be a page count, which is the one thing a book knows nothing about. Now Lima maps
+each book into parts when she reads it — from the book's own chapter names where it has them,
+from her reading of it where it does not — and a day is built from whole parts until it fills the
+time you have. Parts are never split: a part longer than the whole budget becomes the day on its
+own, because splitting is the thing this exists to avoid. A day runs into a second book only when
+the first has no parts left. An unmapped book still falls back to a run of pages, so the feature
+degrades to the old behaviour rather than to nothing.
+
+Two bugs worth recording, both found by tests rather than by use. The last part of every book was
+being swallowed: a passage knows the page it begins on and not the one it ends on, so the final
+chapter came out one page long, short enough to be folded into the chapter before it. And a book's
+front matter had nowhere to go — a one-page title page has no previous part to join, so it now
+joins the one after instead of becoming a reading day of its own.
+
 ## Still open
 
 Three things were agreed and are not built. They are listed here rather than quietly dropped.

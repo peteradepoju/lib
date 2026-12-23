@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { aiProblem, hasKey } from "../lib/gemini";
 import { askCatalogue, indexBook, indexState, suggestNext, type Source } from "../lib/lima";
+import { mapBook, partCountOf } from "../lib/parts";
 import type { Book } from "../lib/model";
 import { useColl } from "../lib/store";
 import { Button, Card, Empty, PageTitle, Pill, Progress, SectionTitle, cn, toast } from "../components/ui";
@@ -127,6 +128,7 @@ export function Lima() {
 
 /** Which books Lima has read, and a way to have her read the rest. */
 function Shelves({ books }: { books: Book[] }) {
+  const parts = useColl("parts");
   const readable = books.filter(b => b.format !== "paper");
   const [indexed, setIndexed] = useState<Set<string>>(new Set());
   const [working, setWorking] = useState<{ id: string; done: number; total: number } | null>(null);
@@ -140,11 +142,23 @@ function Shelves({ books }: { books: Book[] }) {
   // Re-checked whenever the shelves change, not only when a book is added or removed.
   useEffect(() => { void refresh(); }, [books]);
 
+  /**
+   * Reading a book and mapping where it divides are one action, because a book Lima has read but
+   * not mapped still gives you days measured in pages, which is the thing the map is here to fix.
+   * A failed map is not a failed read: she has still read it, so that is said rather than hidden.
+   */
   const readIt = async (b: Book) => {
     setWorking({ id: b.id, done: 0, total: 1 });
     try {
       const n = await indexBook(b, (done, total) => setWorking({ id: b.id, done, total }));
-      toast.success(`Lima has read ${b.title}`, `${n} passage${n === 1 ? "" : "s"} remembered, on this device.`);
+      let mapped = 0;
+      try { mapped = (await mapBook(b)).length; } catch { mapped = 0; }
+      toast.success(
+        `Lima has read ${b.title}`,
+        mapped
+          ? `${n} passage${n === 1 ? "" : "s"} remembered and ${mapped} parts mapped, on this device.`
+          : `${n} passage${n === 1 ? "" : "s"} remembered. She could not work out how it divides, so its days will be counted in pages.`,
+      );
       await refresh();
     } catch (e) {
       toast.error(`Couldn't read ${b.title}`, (e as Error).message);
@@ -186,7 +200,13 @@ function Shelves({ books }: { books: Book[] }) {
                     <Progress value={working.total ? working.done / working.total : 0} className="mt-1" />
                   </>
                 ) : (
-                  <p className="text-[11.5px] text-muted">{done ? "Lima has read this" : "Not read yet"}</p>
+                  <p className="text-[11.5px] text-muted">
+                    {done
+                      ? partCountOf(parts, b.id)
+                        ? `Read · ${partCountOf(parts, b.id)} parts, so its days end where its content does`
+                        : "Read · not mapped, so its days are counted in pages"
+                      : "Not read yet"}
+                  </p>
                 )}
               </div>
               {!done && !busy && (

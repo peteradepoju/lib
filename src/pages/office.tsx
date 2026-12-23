@@ -7,7 +7,7 @@ import {
   BackupError, exportBackup, exportCatalogue, exportHighlights, forgetThisDevice,
   readBackup, restoreBackup, whatIsHere,
 } from "../lib/backup";
-import { PAGE_CHOICES } from "../lib/daily";
+import { MINUTE_CHOICES } from "../lib/daily";
 import { connect, loadGis, signOut, useGoogle } from "../lib/google";
 import { folderUrl } from "../lib/drive";
 import { setSettings, useColl, useSettings } from "../lib/store";
@@ -128,9 +128,9 @@ export function Office() {
 
       <SectionTitle>Reading</SectionTitle>
       <Card className="mb-6 divide-y divide-border">
-        <Toggle label="Today's reading" hint="A few pages chosen for you each day, the same on every device."
+        <Toggle label="Today's reading" hint="Chosen for you each day, the same on every device, and ending where the reading ends."
           on={s.dailyOn} onChange={v => setSettings({ dailyOn: v })} />
-        <Choice label="Pages a day" value={s.pagesPerDay} options={PAGE_CHOICES} onChange={n => setSettings({ pagesPerDay: n })} />
+        <Choice label="Minutes a day" value={s.minutesPerDay} options={MINUTE_CHOICES} onChange={n => setSettings({ minutesPerDay: n })} />
         <Number label="Books to finish this year" value={s.yearGoal} min={1} max={999} onChange={n => setSettings({ yearGoal: n })} />
       </Card>
 

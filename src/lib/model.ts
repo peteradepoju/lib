@@ -88,7 +88,25 @@ export interface ReadingDay {
   deleted?: boolean;
 }
 
-/** Today's pages for one book, chosen once a day so the range doesn't move while you read. */
+/**
+ * One unbroken stretch of one book inside a day's reading: a whole part of it, never half of one.
+ * `title` is what that part is about, so the day can be shown as what you will read rather than
+ * as a span of page numbers.
+ */
+export interface Stint {
+  bookId: string;
+  from: number;
+  to: number;
+  title?: string;
+}
+
+/**
+ * Today's reading, chosen once a day so it doesn't move while you read.
+ *
+ * `stints` is the whole of it and may hold several parts, of more than one book. `bookId`, `from`
+ * and `to` mirror the first stint: everything that only ever dealt with one book still works, and
+ * a day stored before parts existed still reads back.
+ */
 export interface DailyPick {
   /** The day, as YYYY-MM-DD. */
   id: string;
@@ -96,10 +114,32 @@ export interface DailyPick {
   from: number;
   to: number;
   kind: "start" | "continue";
+  /** Every stretch of today's reading, in the order to read them. Absent on days chosen by page count. */
+  stints?: Stint[];
   /** A sentence or two about today's pages, written by Lima. */
   teaser?: string;
   /** Set once Lima has taught these pages in the Lecture Room. */
   lecturedAt?: number;
+  /** Set once Lima has asked you about this day's reading and you have finished answering. */
+  askedAt?: number;
+  deleted?: boolean;
+}
+
+/**
+ * A self-contained stretch of a book — a chapter, a section, one movement of an argument — worked
+ * out once by Lima so that a day's reading can stop where a thought finishes rather than wherever
+ * a page count happens to land.
+ */
+export interface BookPart {
+  /** `${bookId}:${n}`, so finding a book's parts again replaces them rather than doubling them. */
+  id: string;
+  bookId: string;
+  /** Its place in the book, from 0. */
+  n: number;
+  from: number;
+  to: number;
+  /** What this part covers, in a few words. */
+  title: string;
   deleted?: boolean;
 }
 
@@ -138,8 +178,12 @@ export type PageTheme = "paper" | "sepia" | "night";
 
 export interface Settings {
   id: "main";
-  /** Pages a day for Today's Reading. */
-  pagesPerDay: number;
+  /**
+   * How long you want to read in a day, in minutes. A day's reading is built from whole parts of
+   * a book to fill roughly this long — the length is the budget, not the target, because a day
+   * ends where the content ends.
+   */
+  minutesPerDay: number;
   dailyOn: boolean;
   /** When to remind you, as HH:MM on this device's clock. */
   remindAt: string;
@@ -157,7 +201,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   id: "main",
-  pagesPerDay: 10,
+  minutesPerDay: 30,
   dailyOn: true,
   remindAt: "20:00",
   remindOn: false,
@@ -173,11 +217,12 @@ export interface Collections {
   highlights: Highlight;
   readingLog: ReadingDay;
   daily: DailyPick;
+  parts: BookPart;
   lectures: LectureTurn;
   settings: Settings;
 }
 export type CollName = keyof Collections;
-export const COLLECTIONS: CollName[] = ["books", "sections", "highlights", "readingLog", "daily", "lectures", "settings"];
+export const COLLECTIONS: CollName[] = ["books", "sections", "highlights", "readingLog", "daily", "parts", "lectures", "settings"];
 
 /** A short, stable, URL-safe id. */
 export function newId(): string {

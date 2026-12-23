@@ -4,6 +4,7 @@ import { openPdf, pageText } from "./books/pdf";
 import { ask, type AskOptions } from "./gemini";
 import { pageAtWord } from "./lima";
 import { newId, type Book, type DailyPick, type LectureTurn } from "./model";
+import { stintsOf } from "./daily";
 import { logReading, saveProgress } from "./reading";
 import { all, create, put } from "./store";
 import { bookFile } from "./sync";
@@ -103,7 +104,7 @@ export function transcriptForPrompt(turns: LectureTurn[], keep = 6): LectureTurn
 export function lecturePrompt(book: Book, pick: DailyPick, source: string, turns: LectureTurn[], question?: string): string {
   const given = partsGiven(turns);
   const total = partsFor(source);
-  const range = pick.from === pick.to ? `page ${pick.from}` : `pages ${pick.from} to ${pick.to}`;
+  const range = describeDay(pick);
   const shown = transcriptForPrompt(turns);
   const so_far = shown.length
     ? `\n\nThe lecture so far${shown.length < turns.length ? " (the opening, and where you are now)" : ""}:\n\n`
@@ -118,20 +119,63 @@ export function lecturePrompt(book: Book, pick: DailyPick, source: string, turns
         ? `Give the last part, then draw the reading together in a few sentences. Say plainly that this is the end of today's reading, and ask nothing further.`
         : `Teach part ${given + 1} of about ${total}, carrying straight on from where you stopped.`;
 
-  return `Today's reading is ${range} of ${book.title}${book.author ? ` by ${book.author}` : ""}.\n\n` +
+  return `Today's reading is ${range}${dayBooks(pick).length > 1 ? "" : ` of ${book.title}${book.author ? ` by ${book.author}` : ""}`}.\n\n` +
     `The reading itself:\n\n${source}${so_far}\n\n${what}`;
 }
 
 export const lectureAsk = (prompt: string, o: AskOptions = {}) => ask(prompt, { system: VOICE, maxTokens: 1100, ...o });
 
 /**
- * Closing the lecture: the day's reading counts as read, because it was. Your place moves to the
- * end of it, so tomorrow's pages carry on from there.
+ * How to name a day in a sentence: its parts by name where it has them, its pages where it has not.
+ * A lecture that announces "pages 1 to 24" when the day is two named chapters is describing the
+ * old kind of day.
  */
-export function finishLecture(pick: DailyPick, book: Book) {
+export function describeDay(pick: DailyPick): string {
+  const stints = stintsOf(pick);
+  const named = stints.filter(s => s.title).map(s => `“${s.title}” (pages ${s.from} to ${s.to})`);
+  if (named.length === stints.length && named.length) {
+    return named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and then ${named[named.length - 1]}`;
+  }
+  const first = stints[0], last = stints[stints.length - 1];
+  return first.from === last.to ? `page ${first.from}` : `pages ${first.from} to ${last.to}`;
+}
+
+/** Every book a day touches, first one first. */
+const dayBooks = (pick: DailyPick) => [...new Set(stintsOf(pick).map(s => s.bookId))];
+
+/**
+ * The words of everything the day asked for, not just its first stretch. A day can hold several
+ * parts, of more than one book; a lecture that taught only the first of them would quietly leave
+ * out most of what you came in to be taught.
+ */
+export async function textForDay(pick: DailyPick, books: Book[]): Promise<string> {
+  const stints = stintsOf(pick);
+  const share = Math.floor(MAX_SOURCE / Math.max(1, stints.length));
+  const out: string[] = [];
+  for (const st of stints) {
+    const b = books.find(x => x.id === st.bookId);
+    if (!b) continue;
+    const text = await textForRange(b, st.from, st.to);
+    if (!text.trim()) continue;
+    const head = stints.length > 1
+      ? `${st.title ? `${st.title} — ` : ""}${b.title}, pages ${st.from}–${st.to}:\n`
+      : "";
+    out.push(head + text.slice(0, share));
+  }
+  return out.join("\n\n");
+}
+
+/**
+ * Closing the lecture: the day's reading counts as read, because it was. Your place moves to the
+ * end of each book it covered, so tomorrow's reading carries on from there.
+ */
+export function finishLecture(pick: DailyPick, books: Book[] | Book) {
   put("daily", pick.id, { lecturedAt: Date.now() });
-  const pages = pick.to - pick.from + 1;
-  logReading(book.id, 0, pages);
-  if (book.pages) saveProgress(book.id, Math.min(book.pages, pick.to + 1));
-  else saveProgress(book.id, pick.to + 1);
+  const list = Array.isArray(books) ? books : [books];
+  for (const st of stintsOf(pick)) {
+    const book = list.find(b => b.id === st.bookId);
+    if (!book) continue;
+    logReading(book.id, 0, st.to - st.from + 1);
+    saveProgress(book.id, book.pages ? Math.min(book.pages, st.to + 1) : st.to + 1);
+  }
 }

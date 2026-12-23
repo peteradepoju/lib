@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { useDailyReading } from "../components/daily-reading";
 import { aiProblem, hasKey } from "../lib/gemini";
 import {
-  addTurn, finishLecture, lectureAsk, lecturePrompt, partsFor, partsGiven, textForRange, turnsFor,
+  addTurn, describeDay, finishLecture, lectureAsk, lecturePrompt, partsFor, partsGiven, textForDay, turnsFor,
 } from "../lib/lecture";
 import { pageCount } from "../lib/daily";
 import type { Book, DailyPick } from "../lib/model";
@@ -85,6 +85,7 @@ export function LectureRoom() {
 
 function Lecture({ pick, book, alreadyRead }: { pick: DailyPick; book: Book; alreadyRead: boolean }) {
   const confirm = useConfirm();
+  const books = useColl("books");
   const allTurns = useColl("lectures");
   // allTurns is what makes this recompute; turnsFor reads the same store.
   const turns = useMemo(() => turnsFor(pick.id), [allTurns, pick.id]);
@@ -102,11 +103,12 @@ function Lecture({ pick, book, alreadyRead }: { pick: DailyPick; book: Book; alr
   useEffect(() => {
     let alive = true;
     setLoading(true); setProblem(null);
-    void textForRange(book, pick.from, pick.to)
+    // The whole day, every stint of it — not only the stretch the card happens to lead with.
+    void textForDay(pick, books)
       .then(t => { if (alive) { setSource(t); setLoading(false); if (!t.trim()) setProblem("There are no words on these pages. They may be pictures, which Scanning will handle."); } })
       .catch(e => { if (alive) { setProblem((e as Error).message); setLoading(false); } });
     return () => { alive = false; };
-  }, [book, pick.from, pick.to]);
+  }, [pick, books]);
 
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns.length, streaming]);
 
@@ -131,7 +133,7 @@ function Lecture({ pick, book, alreadyRead }: { pick: DailyPick; book: Book; alr
   };
 
   const finish = () => {
-    finishLecture(pick, book);
+    finishLecture(pick, books);
     toast.success("Today's reading is done.", "Lima taught it, so it counts.");
   };
 
@@ -147,7 +149,7 @@ function Lecture({ pick, book, alreadyRead }: { pick: DailyPick; book: Book; alr
     setStreaming("");
   };
 
-  const range = pick.from === pick.to ? `Page ${pick.from}` : `Pages ${pick.from}–${pick.to}`;
+  const range = describeDay(pick).replace(/^page/, "Page").replace(/^pages/, "Pages");
 
   return (
     <>

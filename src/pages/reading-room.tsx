@@ -6,6 +6,7 @@ import { useColl } from "../lib/store";
 import { Button, Card, Empty, PageTitle, Pill, SectionTitle, cn } from "../components/ui";
 import { Cover } from "../components/cover";
 import { DailyReadingCard } from "../components/daily-reading";
+import { RecallCard } from "../components/recall";
 import { ReadingStats } from "../components/stats";
 
 /**
@@ -22,7 +23,11 @@ export function ReadingRoom() {
   return (
     <>
       <PageTitle sub="Very quiet. Nothing on screen but the page.">Reading Room</PageTitle>
-      <div className="mb-6"><DailyReadingCard /></div>
+      <div className="mb-6 space-y-3">
+        <DailyReadingCard />
+        {/* Only shows once the day is read: the ten minutes after are when this is worth anything. */}
+        <RecallCard />
+      </div>
       {!reading.length ? (
         <Empty title="Nothing on the shelf to read" hint="Add a PDF or an EPUB in the Catalogue, and it will be waiting here.">
           <Link to="/catalogue"><Button variant="primary">Go to the Catalogue</Button></Link>

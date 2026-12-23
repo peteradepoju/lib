@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { addTurn, finishLecture, lecturePrompt, partsFor, partsGiven, turnsFor } from "./lecture";
+import { addTurn, describeDay, finishLecture, lecturePrompt, partsFor, partsGiven, turnsFor } from "./lecture";
 import type { Book, DailyPick } from "./model";
 import { _reset, all, create, get } from "./store";
 
@@ -149,5 +149,49 @@ describe("the lecture sent back to Lima", () => {
     const { transcriptForPrompt } = await import("./lecture");
     const many = Array.from({ length: 200 }, (_, i) => turn(i + 1, i % 2 ? "lima" : "me", true));
     expect(transcriptForPrompt(many, 6).length).toBeLessThanOrEqual(7);
+  });
+});
+
+describe("a day of several parts", () => {
+  const pick = (stints: { bookId: string; from: number; to: number; title?: string }[]): DailyPick => ({
+    id: "2026-01-01", bookId: stints[0].bookId, from: stints[0].from, to: stints[0].to,
+    kind: "continue", stints,
+  });
+
+  it("names the parts rather than reciting a page range", () => {
+    expect(describeDay(pick([
+      { bookId: "a", from: 1, to: 12, title: "The pear tree" },
+      { bookId: "a", from: 13, to: 24, title: "Carthage" },
+    ]))).toBe("“The pear tree” (pages 1 to 12) and then “Carthage” (pages 13 to 24)");
+  });
+
+  it("falls back to pages when the day has no names, and spans the whole day", () => {
+    expect(describeDay(pick([
+      { bookId: "a", from: 1, to: 12 },
+      { bookId: "a", from: 13, to: 24 },
+    ]))).toBe("pages 1 to 24");
+  });
+
+  it("reads a day stored before parts existed", () => {
+    const old: DailyPick = { id: "d", bookId: "a", from: 5, to: 5, kind: "continue" };
+    expect(describeDay(old)).toBe("page 5");
+  });
+});
+
+describe("closing a lecture that covered several books", () => {
+  const bk = (id: string, pages: number): Book => ({
+    id, title: id, author: "", format: "pdf", driveId: "d", shelf: "active",
+    position: 0, page: 1, pages, bookmarks: [], tags: [], addedAt: 1,
+  });
+
+  it("moves your place on in every book the day touched, not just the first", () => {
+    const a = bk("a", 100), b = bk("b", 100);
+    create("books", a); create("books", b);
+    finishLecture({
+      id: "2026-02-02", bookId: "a", from: 1, to: 10, kind: "continue",
+      stints: [{ bookId: "a", from: 1, to: 10 }, { bookId: "b", from: 20, to: 30 }],
+    }, [a, b]);
+    expect(get("books", "a")?.page).toBe(11);
+    expect(get("books", "b")?.page).toBe(31);
   });
 });
