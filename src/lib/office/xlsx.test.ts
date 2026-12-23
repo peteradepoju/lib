@@ -102,3 +102,40 @@ describe("the small parts", () => {
     expect(csv.split("\n")[1]).toBe('"say ""hi""",');
   });
 });
+
+describe("the stylesheet Excel insists on", () => {
+  const parts = async () => {
+    const { unzipSync } = await import("fflate");
+    const bytes = new Uint8Array(await writeXlsx({ sheets: [{ name: "S", rows: [[{ value: "a" }]] }] }).arrayBuffer());
+    return unzipSync(bytes);
+  };
+  const styles = async () => new TextDecoder().decode((await parts())["xl/styles.xml"]);
+
+  it("keeps both reserved fills, or Excel calls the workbook corrupt", async () => {
+    const xml = await styles();
+    expect(xml).toContain('<fills count="2">');
+    expect(xml).toContain('patternType="none"');
+    expect(xml).toContain('patternType="gray125"');
+  });
+
+  it("names the default cell style every cell inherits", async () => {
+    expect(await styles()).toContain('<cellStyle name="Normal" xfId="0" builtinId="0"/>');
+  });
+
+  it("gives its formats explicit ids rather than leaving them to be guessed", async () => {
+    expect(await styles()).toContain('<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>');
+  });
+
+  it("points every relationship at a part that is in the file", async () => {
+    const files = await parts();
+    for (const path of Object.keys(files)) {
+      if (!path.endsWith(".rels")) continue;
+      const base = path === "_rels/.rels" ? "" : path.slice(0, path.indexOf("/_rels/"));
+      for (const [, target] of new TextDecoder().decode(files[path]).matchAll(/Target="([^"]+)"/g)) {
+        const out: string[] = [];
+        for (const p of `${base}/${target}`.split("/")) p === ".." ? out.pop() : p && p !== "." && out.push(p);
+        expect(Object.keys(files), `${path} -> ${target}`).toContain(out.join("/"));
+      }
+    }
+  });
+});

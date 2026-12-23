@@ -187,3 +187,125 @@ describe("a deck with sections, sub-points and notes", () => {
     expect(read("ppt/slides/slide2.xml")).not.toContain('type="body"');
   });
 });
+
+/**
+ * The package rules PowerPoint actually enforces.
+ *
+ * The tests above checked that every part was declared and well formed, and a file that passed
+ * them was still refused by PowerPoint with nothing but "can't read it". LibreOffice opened the
+ * same file happily, so neither it nor our own reader could be trusted to tell us. These are the
+ * structural rules that were being broken, written down so they cannot be broken again.
+ */
+describe("what makes a deck one PowerPoint will open", () => {
+  const unzip = async (deck: Parameters<typeof writePptx>[0]) => {
+    const { unzipSync } = await import("fflate");
+    return unzipSync(new Uint8Array(await writePptx(deck).arrayBuffer()));
+  };
+  const DECK = {
+    slides: [
+      { title: "Opening", body: ["Subtitle"], layout: "title" as const },
+      { title: "A Section", body: [], layout: "section" as const },
+      { title: "Points", body: ["one"], notes: "Say this.", layout: "bullets" as const },
+    ],
+  };
+  const read = (files: Record<string, Uint8Array>, path: string) => new TextDecoder().decode(files[path]);
+  const relsFor = (path: string) => {
+    const cut = path.lastIndexOf("/");
+    return `${path.slice(0, cut)}/_rels/${path.slice(cut + 1)}.rels`;
+  };
+  // The package's own _rels/.rels is rooted at the package, not inside a folder.
+  const resolve = (from: string, target: string) => {
+    const base = from.includes("/") ? from.slice(0, from.lastIndexOf("/")) : "";
+    const parts = `${base}/${target}`.split("/");
+    const out: string[] = [];
+    for (const p of parts) p === ".." ? out.pop() : p === "." || !p ? null : out.push(p);
+    return out.join("/");
+  };
+
+  it("gives each master a theme of its own, never one shared between them", async () => {
+    const files = await unzip(DECK);
+    const owners = new Map<string, string[]>();
+    for (const path of Object.keys(files)) {
+      if (!/\/_rels\/.*(slideMaster|notesMaster)\d+\.xml\.rels$/.test(path)) continue;
+      for (const [, target] of read(files, path).matchAll(/Target="([^"]*theme[^"]*)"/g)) {
+        const theme = resolve(path.replace("/_rels/", "/"), target);
+        owners.set(theme, [...(owners.get(theme) ?? []), path]);
+      }
+    }
+    expect(owners.size).toBeGreaterThan(1);
+    for (const [theme, masters] of owners) expect(masters, theme).toHaveLength(1);
+  });
+
+  it("points every relationship at a part that is actually in the file", async () => {
+    const files = await unzip(DECK);
+    for (const path of Object.keys(files)) {
+      if (!path.endsWith(".rels")) continue;
+      const owner = path === "_rels/.rels" ? "" : path.replace("/_rels/", "/").replace(/\.rels$/, "");
+      for (const [, target] of read(files, path).matchAll(/Target="([^"]+)"/g)) {
+        expect(Object.keys(files), `${path} -> ${target}`).toContain(resolve(owner, target));
+      }
+    }
+  });
+
+  it("declares every r:id a part uses in that part's own relationships", async () => {
+    const files = await unzip(DECK);
+    for (const path of Object.keys(files)) {
+      if (!path.endsWith(".xml") || path.includes("_rels") || !path.includes("/")) continue;
+      const used = [...read(files, path).matchAll(/r:id="([^"]+)"/g)].map(m => m[1]);
+      if (!used.length) continue;
+      const rels = files[relsFor(path)];
+      const declared = rels ? [...new TextDecoder().decode(rels).matchAll(/Id="([^"]+)"/g)].map(m => m[1]) : [];
+      for (const id of used) expect(declared, `${path} uses ${id}`).toContain(id);
+    }
+  });
+
+  it("declares in the notes master every placeholder a notes slide uses, at the same index", async () => {
+    const files = await unzip(DECK);
+    const holders = (xml: string) =>
+      [...xml.matchAll(/<p:ph type="(\w+)"[^>]*?(?:idx="(\d+)")?\s*\/>/g)].map(m => `${m[1]}:${m[2] ?? ""}`);
+    const master = holders(read(files, "ppt/notesMasters/notesMaster1.xml"));
+    expect(master.length).toBeGreaterThan(0);
+    for (const used of holders(read(files, "ppt/notesSlides/notesSlide3.xml"))) {
+      expect(master, `notes slide uses ${used}`).toContain(used);
+    }
+  });
+
+  it("sends each slide to exactly one layout, the one for its kind", async () => {
+    const files = await unzip(DECK);
+    const layoutOf = (n: number) =>
+      [...read(files, `ppt/slides/_rels/slide${n}.xml.rels`).matchAll(/slideLayouts\/(slideLayout\d+)\.xml/g)].map(m => m[1]);
+    expect(layoutOf(1)).toEqual(["slideLayout1"]);
+    expect(layoutOf(2)).toEqual(["slideLayout2"]);
+    expect(layoutOf(3)).toEqual(["slideLayout3"]);
+  });
+
+  it("declares in each layout the placeholders its slides use", async () => {
+    const files = await unzip(DECK);
+    const holders = (xml: string) =>
+      [...xml.matchAll(/<p:ph type="(\w+)"[^>]*?(?:idx="(\d+)")?\s*\/>/g)].map(m => `${m[1]}:${m[2] ?? ""}`);
+    for (const n of [1, 2, 3]) {
+      const layout = holders(read(files, `ppt/slideLayouts/slideLayout${n}.xml`));
+      for (const used of holders(read(files, `ppt/slides/slide${n}.xml`))) {
+        expect(layout, `slide ${n} uses ${used}`).toContain(used);
+      }
+    }
+  });
+
+  it("lists every layout on the slide master", async () => {
+    const files = await unzip(DECK);
+    const listed = [...read(files, "ppt/slideMasters/slideMaster1.xml").matchAll(/<p:sldLayoutId /g)].length;
+    const written = Object.keys(files).filter(f => /^ppt\/slideLayouts\/slideLayout\d+\.xml$/.test(f)).length;
+    expect(listed).toBe(written);
+  });
+
+  it("lets a slide inherit the master's colours rather than overriding them with the same ones", async () => {
+    const files = await unzip(DECK);
+    expect(read(files, "ppt/slides/slide1.xml")).toContain("<a:masterClrMapping/>");
+  });
+
+  it("carries the document properties a reader expects, with the deck's own name", async () => {
+    const files = await unzip(DECK);
+    expect(read(files, "docProps/core.xml")).toContain("<dc:title>Opening</dc:title>");
+    expect(read(files, "docProps/app.xml")).toContain("<Slides>3</Slides>");
+  });
+});

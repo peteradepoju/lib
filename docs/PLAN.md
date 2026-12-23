@@ -112,6 +112,44 @@ into a shape nobody ever drew — the first thing anyone noticed about the saved
 
 The corner-placement helpers in `draw.ts` went with the dropdowns.
 
+### Files that real Office will open
+
+The deck opened in LibreOffice, so I called it checked. PowerPoint refused it, saying only that it
+could not read the file. That is worth writing down twice: a hand-written `.pptx` that passes a
+well-formedness check, passes a content-types check, and opens in LibreOffice can still be refused
+outright by the program it is actually for, and the error message tells you nothing.
+
+LibreOffice is forgiving by design, and our own reader forgives its own mistakes, so neither could
+find this. What could: python-pptx ships a genuine PowerPoint file and writes genuine ones, so a
+deck built by it is a reference to compare against part by part. Three things were wrong.
+
+A theme part may belong to one master only. The slide master and the notes master were both
+pointing at `theme1.xml`; a real file has `theme2.xml` for the notes master, and LibreOffice had
+been quietly writing one on save, which is why the sharing went unseen. That alone is fatal.
+
+The notes master declared no placeholders, while the notes slides referred to `sldImg`, `body` and
+`sldNum` — and at indices (`body idx="1"`, `sldNum idx="10"`) that a real file does not use. A
+placeholder with nothing to inherit from is a placeholder PowerPoint cannot place. The master now
+declares all three at the standard indices, with the standard notes-page geometry.
+
+There was one empty layout for three kinds of slide, so every slide referred to placeholders its
+layout did not have. There are now three layouts, one per kind, each declaring what its slides use;
+slides also inherit the master's colours instead of overriding them with an identical map, and the
+deck carries the `docProps` parts a reader expects.
+
+The same question then had to be asked of the other hand-written writer. The spreadsheet was short
+two things Excel insists on: a stylesheet must declare both reserved fills, index 0 `none` and
+index 1 `gray125`, and a workbook with one fill is reported as corrupt; and the `Normal` cell style
+every cell inherits was missing. The Word writer goes through the `docx` library and was fine.
+
+The lesson is in the tests. 343 of them passed on a file PowerPoint would not open, because they
+checked that the XML was well formed rather than that the package was coherent. The new ones check
+what actually breaks: every relationship points at a part that exists, every `r:id` is declared
+where it is used, no two masters share a theme, every placeholder a slide or notes slide uses is
+declared in its layout or master at the same index. Each was confirmed to fail when the bug it
+describes is put back. Every output is now reopened with python-pptx, openpyxl and python-docx with
+warnings treated as errors, which is a check that does not forgive what we wrote.
+
 ### A document as a talk
 
 PDF to PowerPoint was a slide a page: the document cut at the page breaks, with whatever happened
