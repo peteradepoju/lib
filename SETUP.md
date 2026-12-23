@@ -22,7 +22,8 @@ server, no Vercel and no database.
 4. **Data access → Add scopes**:
    - `openid`, `email`, `profile`
    - `https://www.googleapis.com/auth/drive.file` (non-sensitive)
-   - `https://www.googleapis.com/auth/calendar.app.created` (sensitive; only for reading reminders)
+   - `https://www.googleapis.com/auth/calendar.app.created` (non-sensitive; only for reading
+     reminders — it reaches only calendars lib itself made, never the rest of yours)
 5. **Clients → Create client → Web application**:
    - Authorised JavaScript origins: `https://<your-user>.github.io` and, for development,
      `http://localhost:5173`.
@@ -47,18 +48,25 @@ server. Get one free at https://aistudio.google.com/apikey and paste it into lib
 
 ## 4. Going public: Google verification
 
-While the app is in **Testing**, only the test users you add (up to 100) can sign in, and Google
-shows them a warning screen. To open lib to anyone:
+A project starts in **Testing**, where only the test users you add (up to 100) can sign in. Moving
+it to **In production** on the Audience page opens it to anyone. Either way:
 
-- **Drive only** (`drive.file`) is a non-sensitive scope: publishing needs only brand verification
-  (name, logo, homepage, privacy policy), usually a few days.
-- **Calendar** (`calendar.app.created`) is *sensitive*: Google asks for a short video showing how the
-  permission is used and a written justification. Free, usually a few weeks. Until then you can still
-  use lib with Drive; only the reminders switch shows Google's "unverified app" warning.
+- Both scopes lib asks for are **non-sensitive**: `drive.file` reaches only the files lib itself
+  made, and `calendar.app.created` only the calendars it made. Google's own Data access page lists
+  them under *non-sensitive scopes*. So there is no video to record and no written justification.
+- That also means the "unverified app" screen does not appear. Google shows it when a request
+  includes sensitive or restricted scopes that have not been approved, which lib's never are.
+- Brand verification (name, logo, homepage, privacy policy) is still asked for before your branding
+  is *shown* on the consent screen, and the Branding page says so until it is done. Sign-in works
+  while it is outstanding; the consent screen simply shows the client ID in place of the name.
 - No *restricted* scopes are used, so no security assessment is needed.
 
-If lib is only ever for you, you can leave it in Testing and add yourself as a test user. Nothing is
-limited except who else may sign in.
+If lib is only ever for you, leaving it in Testing with yourself as a test user is enough. Nothing
+is limited except who else may sign in.
+
+One step is easy to miss and does not show on any of these pages: **APIs & Services → Library →
+Google Drive API → Enable**. Without it sign-in succeeds and every Drive call comes back 403, so
+lib looks connected and saves nothing.
 
 ## How sign-in works without a server
 
