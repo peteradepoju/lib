@@ -78,6 +78,26 @@ PDF to Markdown · AI Summarizer · Translate · PDF Forms · Edit PDF
 - **HTML to PDF** — works on an HTML file, or a URL whose server allows cross-origin reads. Not
   "any URL".
 
+### Putting things on a page by hand
+
+Sign, Edit PDF and Redact used to ask *where* with a dropdown: bottom right, middling, the middle.
+That is a way of describing a placement to a program, not a way of placing anything. They now open
+the document instead: the page is in front of you, and you tap where a mark goes, drag it, resize
+it by its corner, and move it between pages.
+
+A mark's position is kept as a fraction of the page it was dropped on, measured from the top-left
+of what is on screen. That survives zooming, a different screen and a page that is not the same
+size as its neighbours, and it is the only frame of reference a person actually has while dragging
+something around. `lib/workshop/marks.ts` is the single place where that becomes a position in the
+PDF's own co-ordinates — bottom-left origin, and a rotation the viewer applies before you ever see
+the page. Its tests cover all four rotations, because the arithmetic is where this goes wrong.
+
+The runner learnt one new option kind, `place`, so a tool opts into the canvas by declaring it, the
+way every other tool declares its settings. Sign allows a signature only; Redact allows black
+blocks only, and now works with nothing typed at all — draw over what should go; Edit PDF allows
+text, pictures, highlights and blocks. The corner-placement helpers in `draw.ts` went with the
+dropdowns.
+
 **The six Office conversions** (PDF↔Word, PDF↔PowerPoint, PDF↔Excel) — the only place where having
 no server costs real fidelity. Fast path: mammoth / SheetJS / a pptx renderer going in, and
 `docx` / SheetJS / `pptxgenjs` coming out; recognisable, but fonts, complex tables, charts and

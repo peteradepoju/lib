@@ -1,12 +1,13 @@
 import {
   ArrowDownWideNarrow, ArrowLeftRight, Combine, Crop, Droplet, FileCode2, FileImage, FileSpreadsheet,
-  FileText, FileType2, Hash, Image, Languages, ListOrdered, Lock, LockOpen, PenLine, Presentation,
+  FileText, FileType2, Hash, Image, Languages, ListOrdered, Lock, LockOpen, Pencil, PenLine, Presentation,
   RotateCw, ScanText, Scissors, Shapes, SquareSplitVertical, Sparkles, Stamp, Trash2, Wrench,
 } from "lucide-react";
 import { named, ToolError, type Tool } from "./types";
 import { load, pagesOf, picturesToPdf, renderPages, save, take, turn } from "./pdf-ops";
-import { boxesForTerm, place, stampImage, type Box, type Corner } from "./draw";
+import { boxesForTerm, type Box } from "./draw";
 import { compareAsMarkdown, comparePages } from "./compare";
+import { applyMarks, readMarks } from "./marks";
 import { size } from "../format";
 import { describeRange } from "../print";
 
@@ -384,23 +385,22 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "sign", name: "Sign PDF", group: "secure", icon: PenLine, accepts: "pdf",
-    blurb: "Put a signature on the page.",
+    blurb: "Open it and put your signature where it belongs.",
     limit: "A signature you can see, as a pen on paper leaves. It is not a cryptographic signature, so it proves nothing about who put it there — which is also true of most signatures on most documents.",
     options: [
-      { id: "signature", label: "Your signature", kind: "signature", value: "" },
-      { id: "where", label: "Where", kind: "select", value: "bottom-right",
-        choices: [["bottom-right", "bottom right"], ["bottom-left", "bottom left"], ["top-right", "top right"], ["top-left", "top left"], ["centre", "the middle"]] },
-      { id: "width", label: "How wide, as a share of the page", kind: "select", value: "0.3",
-        choices: [["0.2", "small"], ["0.3", "middling"], ["0.45", "large"]] },
-      { id: "pages", label: "Pages", kind: "pages", value: "", hint: "Leave empty for the last page only." },
+      // Only a signature or a picture: a signing page is not the place for a highlighter.
+      { id: "marks", label: "The document", kind: "place", value: "", choices: [["image", "Signature"]] },
     ],
     async run({ files, options }) {
-      if (!options.signature) throw new ToolError("Draw or type your signature first.");
+      const marks = readMarks(options.marks);
+      if (!marks.length) throw new ToolError("Sign, then put the signature on the page where you want it.");
       const doc = await load(files[0].blob, files[0].name);
-      const pages = options.pages.trim() ? pagesOf(doc, options.pages) : [doc.getPageCount() - 1];
-      const blob = await (await fetch(options.signature)).blob();
-      await stampImage(doc, blob, pages, options.where as Corner, Number(options.width) || 0.3);
-      return { files: [{ name: named(files[0].name, "signed"), blob: await save(doc) }], message: `Signed on ${pages.length} page${pages.length === 1 ? "" : "s"}.` };
+      const drawn = await applyMarks(doc, marks);
+      const pages = new Set(marks.map(m => m.page)).size;
+      return {
+        files: [{ name: named(files[0].name, "signed"), blob: await save(doc) }],
+        message: `Signed on ${pages} page${pages === 1 ? "" : "s"}${drawn === marks.length ? "" : ` (${marks.length - drawn} mark${marks.length - drawn === 1 ? "" : "s"} fell outside the document and were left off)`}.`,
+      };
     },
   },
   {
@@ -409,11 +409,14 @@ export const TOOLS: Tool[] = [
     limit: "The pages that held the words are drawn afresh as pictures with the words gone, so nothing is left underneath to be copied out or found by searching. That means those pages stop being selectable text — which is the price of actually removing something.",
     options: [
       { id: "terms", label: "Words to take out", kind: "text", value: "", placeholder: "a name, an address, a number",
-        hint: "Separate several with commas. Upper and lower case are treated the same." },
+        hint: "Separate several with commas. Upper and lower case are treated the same. Or leave this empty and draw over what should go." },
+      // Only blocks: a highlight that can be seen through is the opposite of redaction.
+      { id: "marks", label: "…or draw over it yourself", kind: "place", value: "", choices: [["box", "Block out"]] },
     ],
     async run({ files, options, progress }) {
       const terms = options.terms.split(",").map(t => t.trim()).filter(Boolean);
-      if (!terms.length) throw new ToolError("Type at least one word to take out.");
+      const drawn = readMarks(options.marks).filter(m => m.kind === "box");
+      if (!terms.length && !drawn.length) throw new ToolError("Type a word to take out, or draw over what should go.");
       const { openPdf } = await import("../books/pdf");
       const { pdf, close } = await openPdf(await files[0].blob.arrayBuffer());
       let boxes: Box[] = [];
@@ -426,12 +429,16 @@ export const TOOLS: Tool[] = [
           progress(n, pdf.numPages, "looking");
         }
       } finally { void close(); }
-      if (!boxes.length) throw new ToolError("None of those words are in this document. A scanned page has no words to find until Lima has read it.");
+      if (terms.length && !boxes.length && !drawn.length) {
+        throw new ToolError("None of those words are in this document. A scanned page has no words to find until Lima has read it — or you can draw over what should go.");
+      }
 
       // Cover them, then draw those pages again as pictures so nothing survives underneath.
       const { rgb } = await import("@cantoo/pdf-lib");
       const doc = await load(files[0].blob, files[0].name);
-      const touched = [...new Set(boxes.map(b => b.page))].sort((a, b) => a - b);
+      // Anything drawn by hand is covered the same way, and its page redrawn with the rest.
+      await applyMarks(doc, drawn.map(m => ({ ...m, colour: "#000000" })));
+      const touched = [...new Set([...boxes.map(b => b.page), ...drawn.map(m => m.page)])].sort((a, b) => a - b);
       const all = doc.getPages();
       for (const box of boxes) {
         const page = all[box.page - 1];
@@ -457,50 +464,30 @@ export const TOOLS: Tool[] = [
       }
       return {
         files: [{ name: named(files[0].name, "redacted"), blob: await save(out) }],
-        message: `${boxes.length} found and taken out, across ${touched.length} page${touched.length === 1 ? "" : "s"}.`,
+        message: `${boxes.length ? `${boxes.length} found and taken out` : ""}${boxes.length && drawn.length ? ", " : ""}${drawn.length ? `${drawn.length} drawn over` : ""}, across ${touched.length} page${touched.length === 1 ? "" : "s"}.`,
       };
     },
   },
 
   // ── Edit ────────────────────────────────────────────────────────────────
   {
-    id: "edit-pdf", name: "Edit PDF", group: "edit", icon: PenLine, accepts: "pdf",
-    blurb: "Put words or a picture onto a page.",
-    limit: "This adds to a page. Changing words that are already there is not something a PDF allows — the Study's PDF to Word is the way round that.",
+    id: "edit-pdf", name: "Edit PDF", group: "edit", icon: Pencil, accepts: "pdf",
+    blurb: "Open it and put words, pictures, highlights or blocks anywhere you like.",
+    limit: "This adds to a page. Changing words that are already there is not something a PDF allows — the Study's PDF to Word is the way round that. Marks go on top, so the text underneath is still there; to take words out for good, use Redact.",
     options: [
-      { id: "what", label: "Add", kind: "select", value: "text", choices: [["text", "words"], ["image", "a picture"]] },
-      { id: "text", label: "What it should say", kind: "text", value: "", placeholder: "Your words", when: ["what", "text"] },
-      { id: "image", label: "The picture", kind: "file", value: "", when: ["what", "image"] },
-      { id: "where", label: "Where", kind: "select", value: "top-left",
-        choices: [["top-left", "top left"], ["top-right", "top right"], ["bottom-left", "bottom left"], ["bottom-right", "bottom right"], ["centre", "the middle"]] },
-      { id: "size", label: "Size", kind: "number", value: "14", min: 6, max: 96, when: ["what", "text"] },
-      { id: "width", label: "How wide, as a share of the page", kind: "select", value: "0.3", when: ["what", "image"],
-        choices: [["0.2", "small"], ["0.3", "middling"], ["0.5", "large"], ["0.9", "nearly the page"]] },
-      { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
+      { id: "marks", label: "The document", kind: "place", value: "" },
     ],
     async run({ files, options }) {
+      const marks = readMarks(options.marks);
+      if (!marks.length) throw new ToolError("Open the document and put something on it first.");
       const doc = await load(files[0].blob, files[0].name);
-      const pages = pagesOf(doc, options.pages);
-      if (options.what === "image") {
-        if (!options.image) throw new ToolError("Choose a picture to put on the page.");
-        const blob = await (await fetch(options.image)).blob();
-        await stampImage(doc, blob, pages, options.where as Corner, Number(options.width) || 0.3);
-      } else {
-        const text = options.text.trim();
-        if (!text) throw new ToolError("Type what it should say.");
-        const { StandardFonts, rgb } = await import("@cantoo/pdf-lib");
-        const font = await doc.embedFont(StandardFonts.Helvetica);
-        const size = Math.max(6, Number(options.size) || 14);
-        const all = doc.getPages();
-        for (const index of pages) {
-          const page = all[index];
-          if (!page) continue;
-          const w = font.widthOfTextAtSize(text, size);
-          const { x, y } = place(page, options.where as Corner, w, size);
-          page.drawText(text, { x, y, size, font, color: rgb(0.1, 0.1, 0.1) });
-        }
-      }
-      return { files: [{ name: named(files[0].name, "edited"), blob: await save(doc) }], message: `${pages.length} page${pages.length === 1 ? "" : "s"} changed.` };
+      const drawn = await applyMarks(doc, marks);
+      if (!drawn) throw new ToolError("None of those marks landed on a page of this document.");
+      const pages = new Set(marks.map(m => m.page)).size;
+      return {
+        files: [{ name: named(files[0].name, "edited"), blob: await save(doc) }],
+        message: `${drawn} mark${drawn === 1 ? "" : "s"} on ${pages} page${pages === 1 ? "" : "s"}.`,
+      };
     },
   },
   {

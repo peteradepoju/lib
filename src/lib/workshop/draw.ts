@@ -1,38 +1,9 @@
-import type { PDFDocument, PDFPage } from "@cantoo/pdf-lib";
 import { ToolError } from "./types";
 
-// Putting something on a page: a word, a signature, a black box over what should not be read.
-
-export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right" | "centre";
-
-/** Where a thing of this size sits on this page, given a corner and a margin. */
-export function place(page: PDFPage, corner: Corner, w: number, h: number, margin = 36) {
-  const { width, height } = page.getSize();
-  switch (corner) {
-    case "top-left": return { x: margin, y: height - margin - h };
-    case "top-right": return { x: width - margin - w, y: height - margin - h };
-    case "bottom-left": return { x: margin, y: margin };
-    case "bottom-right": return { x: width - margin - w, y: margin };
-    default: return { x: (width - w) / 2, y: (height - h) / 2 };
-  }
-}
-
-/** A picture put onto chosen pages, at a chosen corner, a chosen fraction of the page wide. */
-export async function stampImage(doc: PDFDocument, blob: Blob, pages: number[], corner: Corner, widthFraction: number) {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const image = /png/i.test(blob.type)
-    ? await doc.embedPng(bytes)
-    : await doc.embedJpg(bytes).catch(() => doc.embedPng(bytes));
-  const all = doc.getPages();
-  for (const index of pages) {
-    const page = all[index];
-    if (!page) continue;
-    const w = page.getSize().width * widthFraction;
-    const h = (image.height / image.width) * w;
-    const { x, y } = place(page, corner, w, h);
-    page.drawImage(image, { x, y, width: w, height: h });
-  }
-}
+// Where a word sits on a page, so redaction can cover exactly the right part of it.
+//
+// Placing things by corner used to live here too. Nothing places by corner any more: a mark goes
+// where you put it, and lib/workshop/marks.ts turns where you put it into where the page wants it.
 
 /**
  * Where a word sits on a page, as boxes. Used by redaction: pdf.js says where each piece of text
