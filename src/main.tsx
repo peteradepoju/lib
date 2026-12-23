@@ -5,6 +5,7 @@ import App from "./App";
 import { flush, loadStore } from "./lib/store";
 import { pruneOldRecords } from "./lib/reading";
 import { startSync } from "./lib/sync";
+import { startLifeOs } from "./lib/lifeos";
 import { applyTheme } from "./lib/theme";
 
 // GitHub Pages serves 404.html for deep links; it stashes the path, and this puts it back.
@@ -22,6 +23,7 @@ void loadStore().then(() => {
   // Old days' picks and reading records go before the first sync, so they are not uploaded again.
   pruneOldRecords();
   startSync();
+  startLifeOs();
 });
 addEventListener("pagehide", () => { void flush(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void flush(); });

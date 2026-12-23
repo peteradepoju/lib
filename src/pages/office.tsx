@@ -16,6 +16,7 @@ import { size } from "../lib/format";
 import { Install } from "../components/install";
 import { GoogleClient } from "../components/google-client";
 import { LimaKey } from "../components/lima-key";
+import { LifeOsCard } from "../components/lifeos-card";
 import { Button, Card, PageTitle, SectionTitle, cn, toast, useConfirm } from "../components/ui";
 
 /** The Office: everything that is settings rather than reading. */
@@ -121,6 +122,9 @@ export function Office() {
 
       <SectionTitle>Lima</SectionTitle>
       <div className="mb-6"><LimaKey /></div>
+
+      <SectionTitle>Life OS</SectionTitle>
+      <div className="mb-6"><LifeOsCard /></div>
 
       <SectionTitle>Reading</SectionTitle>
       <Card className="mb-6 divide-y divide-border">

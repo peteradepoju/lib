@@ -150,6 +150,8 @@ export interface Settings {
   limaModel: string;
   /** Keep at most this many megabytes of books on this device; the rest live in Reserve Storage. */
   deviceBudgetMb: number;
+  /** Life OS: the token that lets lib say what you are reading, and pick up what it asks (lib/lifeos.ts). */
+  lifeosToken: string;
   deleted?: boolean;
 }
 
@@ -162,6 +164,7 @@ export const DEFAULT_SETTINGS: Settings = {
   yearGoal: 12,
   limaModel: "gemini-2.5-flash",
   deviceBudgetMb: 2048,
+  lifeosToken: "",
 };
 
 export interface Collections {
