@@ -4,7 +4,15 @@ import { escapeXml } from "./xlsx";
 // thing there is at it; writing is done by the `docx` library. What the two cannot carry between
 // them is said plainly rather than lost quietly.
 
-export interface DocBlock { kind: "h1" | "h2" | "h3" | "p" | "li" | "quote"; text: string; bold?: boolean; italic?: boolean }
+/**
+ * A piece of a document.
+ *
+ * A table keeps `text` as well as its rows — the first row joined up — so that anything written
+ * against the older shape of this type still reads something sensible rather than nothing.
+ */
+export type DocBlock =
+  | { kind: "h1" | "h2" | "h3" | "p" | "li" | "quote"; text: string; bold?: boolean; italic?: boolean; rows?: undefined }
+  | { kind: "table"; rows: string[][]; text: string; bold?: boolean; italic?: boolean };
 export interface Doc { blocks: DocBlock[]; warnings: string[] }
 
 export class DocError extends Error {}
@@ -40,6 +48,19 @@ export function blocksFromHtml(html: string): DocBlock[] {
       .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
       .replace(/\s+/g, " ").trim();
 
+  // A table's cells are themselves paragraphs, so the table has to come out before the sweep below
+  // reaches them — otherwise every cell arrives as a loose line and the table is gone. Each one is
+  // set aside and a marker left in its place, so the blocks still come back in the order they were.
+  const tables: string[][][] = [];
+  html = html.replace(/<table\b[^>]*>([\s\S]*?)<\/table>/gi, (_, body: string) => {
+    const rows = [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
+      .map(r => [...r[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(c => strip(c[1])))
+      .filter(r => r.length);
+    if (!rows.length) return "";
+    tables.push(rows);
+    return `<p>\u0000${tables.length - 1}\u0000</p>`;
+  });
+
   const re = /<(h1|h2|h3|h4|h5|h6|p|li|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html))) {
@@ -47,6 +68,12 @@ export function blocksFromHtml(html: string): DocBlock[] {
     const inner = m[2];
     const text = strip(inner);
     if (!text) continue;
+    const marker = /^\u0000(\d+)\u0000$/.exec(text);
+    if (marker) {
+      const rows = tables[Number(marker[1])];
+      blocks.push({ kind: "table", rows, text: rows[0].join(" | ") });
+      continue;
+    }
     const kind: DocBlock["kind"] = tag === "li" ? "li"
       : tag === "blockquote" ? "quote"
       : tag === "p" ? "p"
@@ -63,6 +90,12 @@ export function blocksFromHtml(html: string): DocBlock[] {
 /** The blocks as HTML again, for showing and editing. */
 export function htmlFromBlocks(blocks: DocBlock[]): string {
   return blocks.map(b => {
+    if (b.kind === "table") {
+      const row = (cells: string[], tag: "td" | "th") =>
+        `<tr>${cells.map(c => `<${tag}>${escapeXml(c)}</${tag}>`).join("")}</tr>`;
+      const [head, ...rest] = b.rows;
+      return `<table>${row(head, "th")}${rest.map(r => row(r, "td")).join("")}</table>`;
+    }
     const inner = `${b.bold ? "<strong>" : ""}${b.italic ? "<em>" : ""}${escapeXml(b.text)}${b.italic ? "</em>" : ""}${b.bold ? "</strong>" : ""}`;
     const tag = b.kind === "quote" ? "blockquote" : b.kind;
     return `<${tag}>${inner}</${tag}>`;
@@ -75,8 +108,22 @@ export const textFromBlocks = (blocks: DocBlock[]) =>
 
 /** Writes a .docx, keeping the headings, the lists and the quotes. */
 export async function writeDocx(blocks: DocBlock[], title?: string): Promise<Blob> {
-  const { AlignmentType, Document, HeadingLevel, Packer, Paragraph, TextRun } = await import("docx");
+  const {
+    AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType,
+  } = await import("docx");
   const paragraphs = blocks.map(b => {
+    if (b.kind === "table") {
+      // The first row is the header: bold, and repeated if the table runs over a page.
+      return new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: b.rows.map((row, i) => new TableRow({
+          tableHeader: i === 0,
+          children: row.map(cell => new TableCell({
+            children: [new Paragraph({ children: [new TextRun({ text: cell, bold: i === 0 })] })],
+          })),
+        })),
+      });
+    }
     const run = new TextRun({ text: b.text, bold: b.bold, italics: b.italic });
     if (b.kind === "h1") return new Paragraph({ children: [run], heading: HeadingLevel.HEADING_1 });
     if (b.kind === "h2") return new Paragraph({ children: [run], heading: HeadingLevel.HEADING_2 });

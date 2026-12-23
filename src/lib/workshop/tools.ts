@@ -7,6 +7,7 @@ import { named, ToolError, type Tool } from "./types";
 import { load, pagesOf, picturesToPdf, renderPages, save, take, turn } from "./pdf-ops";
 import { boxesForTerm, type Box } from "./draw";
 import { compareAsMarkdown, comparePages } from "./compare";
+import { LENGTHS } from "../office/deck";
 import { applyMarks, frameOnPage, readFrame, readMarks } from "./marks";
 import { size } from "../format";
 import { describeRange } from "../print";
@@ -250,12 +251,28 @@ export const TOOLS: Tool[] = [
   {
     id: "pdf-to-markdown", name: "PDF to Markdown", group: "convert", icon: FileCode2, accepts: "pdf",
     blurb: "The words off the pages, as Markdown or plain text.",
-    limit: "A PDF knows where its words are, not what they mean, so headings are guessed at from how large they are. A scanned PDF has no words at all until Lima has read it.",
+    limit: "A PDF knows where its words are, not what they mean. Guessing from type sizes gets headings roughly right and leaves paragraphs broken at every line of type. Lima reads the pages instead and gives back proper headings, lists, quotations and tables, with paragraphs joined up and hyphenated words mended. Lima is told to reproduce every word and never to summarise, and the pages are sent a few at a time so nothing is cut off by a length limit. It is still a reading of your document rather than a copy of it, so check anything that matters against the original. A scanned PDF has no words at all until OCR has read it.",
     options: [
+      { id: "how", label: "How", kind: "select", value: "lima",
+        choices: [["lima", "Lima works out the structure"], ["sizes", "guess from the type sizes"]] },
       { id: "as", label: "As", kind: "select", value: "md", choices: [["md", "Markdown"], ["txt", "plain text"]] },
       { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
     ],
-    async run({ files, options, progress }) {
+    async run({ files, options, progress, signal }) {
+      if (options.how === "lima") {
+        const blocks = await limaStructure(files[0], options.pages, false, progress, signal);
+        if (!blocks.length) throw new ToolError("Lima could not make anything of this one. Try \u201cguess from the type sizes\u201d to get the words across as they are.");
+        const { toMarkdown } = await import("../office/structure");
+        const md = toMarkdown(blocks);
+        const text = options.as === "md" ? md : md.replace(/^#+\s+|^[->]\s+/gm, "").replace(/^\|.*$/gm, l => l.replace(/\s*\|\s*/g, "\t").trim());
+        const blob = new Blob([text], { type: options.as === "md" ? "text/markdown" : "text/plain" });
+        const headings = blocks.filter(b => /^h[123]$/.test(b.kind)).length;
+        const tables = blocks.filter(b => b.kind === "table").length;
+        return {
+          files: [{ name: named(files[0].name, "", options.as), blob }],
+          message: `${headings} heading${headings === 1 ? "" : "s"}${tables ? `, ${tables} table${tables === 1 ? "" : "s"}` : ""}, ${text.split(/\s+/).filter(Boolean).length} words.`,
+        };
+      }
       const { openPdf } = await import("../books/pdf");
       const doc = await load(files[0].blob, files[0].name);
       const chosen = pagesOf(doc, options.pages).map(i => i + 1);
@@ -737,14 +754,30 @@ export const TOOLS: Tool[] = [
   {
     id: "pdf-to-word", name: "PDF to Word", group: "convert", icon: FileText, accepts: "pdf",
     blurb: "A PDF as a .docx you can edit.",
-    limit: "A PDF records where ink went, not what it meant, so the shape of the document has to be guessed at: paragraphs come across, short lines that look like headings are taken for headings, and the styling does not survive. It is a document to work from, not a copy.",
-    options: [{ id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT }],
-    async run({ files, options, progress }) {
-      progress(0, 1, "reading the pages");
-      const { pdfToDocx } = await import("../office/convert");
-      const blob = await pdfToDocx(files[0].blob, files[0].name, options.pages);
-      progress(1, 1);
-      return { files: [{ name: named(files[0].name, "as a document", "docx"), blob }], message: `${size(blob.size)}. Open it in the Study to go on with it.` };
+    limit: "A PDF records where ink went, not what it meant. Left to itself the shape has to be guessed at \u2014 short lines taken for headings, a paragraph broken wherever the type broke. Lima reads the pages and says what each piece was, which gives you real headings, lists, tables and joined-up paragraphs. Lima is told to reproduce every word and never to summarise, and the pages are sent a few at a time so nothing is cut off by a length limit. It is still a reading of your document rather than a copy of it, so check anything that matters against the original. Styling does not survive either way, and a scan has no words until OCR has read it.",
+    options: [
+      { id: "how", label: "How", kind: "select", value: "lima",
+        choices: [["lima", "Lima works out the structure"], ["plain", "paragraphs only, no reading"]] },
+      { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
+    ],
+    async run({ files, options, progress, signal }) {
+      if (options.how === "plain") {
+        progress(0, 1, "reading the pages");
+        const { pdfToDocx } = await import("../office/convert");
+        const blob = await pdfToDocx(files[0].blob, files[0].name, options.pages);
+        progress(1, 1);
+        return { files: [{ name: named(files[0].name, "as a document", "docx"), blob }], message: `${size(blob.size)}. Open it in the Study to go on with it.` };
+      }
+      const blocks = await limaStructure(files[0], options.pages, false, progress, signal);
+      if (!blocks.length) throw new ToolError("Lima could not make anything of this one. Try \u201cparagraphs only\u201d to get the words across as they are.");
+      const { writeDocx } = await import("../office/docx");
+      const blob = await writeDocx(blocks, files[0].name);
+      const tables = blocks.filter(b => b.kind === "table").length;
+      const headings = blocks.filter(b => /^h[123]$/.test(b.kind)).length;
+      return {
+        files: [{ name: named(files[0].name, "as a document", "docx"), blob }],
+        message: `${headings} heading${headings === 1 ? "" : "s"}${tables ? `, ${tables} table${tables === 1 ? "" : "s"}` : ""}, ${blocks.length} blocks. ${size(blob.size)}. Open it in the Study to go on with it.`,
+      };
     },
   },
   {
@@ -761,15 +794,57 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "pdf-to-excel", name: "PDF to Excel", group: "convert", icon: FileSpreadsheet, accepts: "pdf",
-    blurb: "Tables out of a PDF into a spreadsheet.",
-    limit: "Columns are found by where the gaps in each line are, which is how a table laid out with spacing was made in the first place. A table drawn with ruled lines and no spacing will not come apart as neatly. One sheet per page.",
-    options: [{ id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT }],
-    async run({ files, options, progress }) {
-      progress(0, 1, "reading the pages");
-      const { pdfToXlsx } = await import("../office/convert");
-      const blob = await pdfToXlsx(files[0].blob, files[0].name, options.pages);
-      progress(1, 1);
-      return { files: [{ name: named(files[0].name, "as a spreadsheet", "xlsx"), blob }], message: `${size(blob.size)}. Open it in the Study to tidy it up.` };
+    blurb: "The tables out of a PDF, into a spreadsheet.",
+    limit: "Splitting on the gaps only finds a table that was laid out with spacing; one drawn with ruled lines comes apart badly, and every other line of the page becomes a row whether it belongs in the table or not. Lima instead finds the tables and gives back only those, one sheet each, with figures as figures you can sum. Lima is told to reproduce every word and never to summarise, and the pages are sent a few at a time so nothing is cut off by a length limit. It is still a reading of your document rather than a copy of it, so check anything that matters against the original.",
+    options: [
+      { id: "how", label: "How", kind: "select", value: "lima",
+        choices: [["lima", "Lima finds the tables"], ["gaps", "split on the gaps, no reading"]] },
+      { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
+    ],
+    async run({ files, options, progress, signal }) {
+      if (options.how === "gaps") {
+        progress(0, 1, "reading the pages");
+        const { pdfToXlsx } = await import("../office/convert");
+        const blob = await pdfToXlsx(files[0].blob, files[0].name, options.pages);
+        progress(1, 1);
+        return { files: [{ name: named(files[0].name, "as a spreadsheet", "xlsx"), blob }], message: `${size(blob.size)}. Open it in the Study to tidy it up.` };
+      }
+      const blocks = await limaStructure(files[0], options.pages, true, progress, signal);
+      const { tablesFrom } = await import("../office/structure");
+      const found = tablesFrom(blocks);
+      if (!found.length) throw new ToolError("Lima found no tables in these pages. If you expected one, try \u201csplit on the gaps\u201d, which makes a sheet of every line whether it is a table or not.");
+      const { writeXlsx } = await import("../office/xlsx");
+      // A figure that arrives as text cannot be summed, which is most of why a table is wanted in a
+      // spreadsheet at all. Currency marks, thousands separators and a trailing % are set aside to
+      // see whether what is left is a number; a percentage is stored as the fraction it means.
+      const asCell = (raw: string) => {
+        const text = raw.trim();
+        const bare = text.replace(/[\s,\u00a0]/g, "").replace(/^[\u00a3$\u20ac\u20a6]/, "");
+        const negative = /^\((.+)\)$/.exec(bare);
+        const body = negative ? negative[1] : bare;
+        const percent = body.endsWith("%");
+        const digits = percent ? body.slice(0, -1) : body;
+        if (!/^[+-]?\d+(\.\d+)?$/.test(digits)) return { value: text };
+        const n = Number(digits) * (percent ? 0.01 : 1) * (negative ? -1 : 1);
+        return { value: String(n), number: true };
+      };
+      // Sheet names have to be unique, at most 31 characters, and free of the characters Excel
+      // reserves; two tables under the same heading would otherwise make a file that will not open.
+      const taken = new Set<string>();
+      const blob = writeXlsx({
+        sheets: found.map(({ name, rows }, i) => {
+          let clean = (name.replace(/[\\/?*[\]:]/g, " ").trim() || `Table ${i + 1}`).slice(0, 31);
+          while (taken.has(clean.toLowerCase())) clean = `${clean.slice(0, 28)} ${i + 1}`;
+          taken.add(clean.toLowerCase());
+          // The first row is the header, so it stays text even when it reads as a number.
+          return { name: clean, rows: rows.map((r, k) => r.map(c => (k === 0 ? { value: c } : asCell(c)))) };
+        }),
+      });
+      const cells = found.reduce((n, t) => n + t.rows.length, 0);
+      return {
+        files: [{ name: named(files[0].name, "as a spreadsheet", "xlsx"), blob }],
+        message: `${found.length} table${found.length === 1 ? "" : "s"}, ${cells} rows. ${size(blob.size)}. Open it in the Study to tidy it up.`,
+      };
     },
   },
   {
@@ -786,15 +861,64 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "pdf-to-powerpoint", name: "PDF to PowerPoint", group: "convert", icon: Presentation, accepts: "pdf",
-    blurb: "A PDF as slides.",
-    limit: "A slide a page: the first line becomes the title and what follows becomes the slide's text. Pictures and layout do not come across.",
-    options: [{ id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT }],
-    async run({ files, options, progress }) {
-      progress(0, 1, "reading the pages");
-      const { pdfToPptx } = await import("../office/convert");
-      const blob = await pdfToPptx(files[0].blob, files[0].name, options.pages);
+    blurb: "A document as a talk.",
+    limit: "Lima works only from the words in the document, so a scan needs OCR first, and pictures and layout do not come across. Read the deck before you give it: a summary is a reading of something, and this one was not done by you.",
+    options: [
+      { id: "how", label: "How", kind: "select", value: "lima",
+        choices: [["lima", "Lima plans the talk"], ["pages", "a slide a page"]] },
+      { id: "length", label: "How long", kind: "select", value: "standard", when: ["how", "lima"],
+        choices: LENGTHS.map(([id, label]) => [id, label] as [string, string]) },
+      { id: "audience", label: "Who it is for", kind: "text", value: "", when: ["how", "lima"],
+        placeholder: "a board, new engineers, a class…", hint: "Lima pitches the language and the detail for them. Leave it empty for a general audience." },
+      { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
+    ],
+    async run({ files, options, progress, signal }) {
+      if (options.how === "pages") {
+        progress(0, 1, "reading the pages");
+        const { pdfToPptx } = await import("../office/convert");
+        const blob = await pdfToPptx(files[0].blob, files[0].name, options.pages);
+        progress(1, 1);
+        return { files: [{ name: named(files[0].name, "as slides", "pptx"), blob }], message: `${size(blob.size)}. Open it in the Study to arrange it.` };
+      }
+
+      const { ask } = await import("../gemini");
+      const { deckPrompt, parseDeck, DECK_VOICE } = await import("../office/deck");
+      const { writePptx } = await import("../office/pptx");
+      const { openPdf, pageText } = await import("../books/pdf");
+
+      const doc = await load(files[0].blob, files[0].name);
+      const chosen = pagesOf(doc, options.pages).map(i => i + 1);
+      const { pdf, close } = await openPdf(await files[0].blob.arrayBuffer());
+      let text = "";
+      try {
+        for (const [i, n] of chosen.entries()) {
+          text += (await pageText(pdf, n)) + "\n\n";
+          progress(i + 1, chosen.length, "reading");
+          if (text.length > 60_000) break;
+        }
+      } finally { void close(); }
+      if (text.trim().length < 200) {
+        throw new ToolError("There are not enough words in this document to make a talk out of. If it is a scan, use OCR first.");
+      }
+
+      progress(0, 1, "planning the talk");
+      const answer = await ask(
+        deckPrompt(files[0].name, text.slice(0, 60_000), options.length as never, options.audience),
+        { system: DECK_VOICE, signal, maxTokens: 6000 },
+      );
+      const { slides } = parseDeck(answer);
+      // Two slides is a title and one point: whatever came back, it was not a talk.
+      if (slides.length < 3) {
+        throw new ToolError("Lima could not make a talk out of this one. Try again, or choose \u201ca slide a page\u201d to get the pages across as they are.");
+      }
       progress(1, 1);
-      return { files: [{ name: named(files[0].name, "as slides", "pptx"), blob }], message: `${size(blob.size)}. Open it in the Study to arrange it.` };
+
+      const blob = writePptx({ slides });
+      const spoken = slides.filter(s => s.notes?.trim()).length;
+      return {
+        files: [{ name: named(files[0].name, "as a talk", "pptx"), blob }],
+        message: `${slides.length} slides${spoken ? `, ${spoken} with notes to speak from` : ""}. ${size(blob.size)}. Open it in the Study to arrange it.`,
+      };
     },
   },
   {
@@ -811,6 +935,50 @@ export const TOOLS: Tool[] = [
   },
   { id: "scan-to-pdf", name: "Scan to PDF", group: "convert", icon: ScanText, accepts: "images", many: true, blurb: "Photograph pages into a PDF.", soon: "Already built \u2014 it has a room of its own, under Scanning." },
 ];
+
+
+/**
+ * Lima reading a document's shape back out of it, a few pages at a time.
+ *
+ * Batched because a document is longer than one answer may be: asked for forty pages at once a
+ * model runs out of room and quietly stops, and a conversion that loses the end of your document
+ * without saying so is worse than one that never ran. Each batch is its own question, and the
+ * answers are joined.
+ */
+async function limaStructure(
+  file: { name: string; blob: Blob }, range: string, tablesOnly: boolean,
+  progress: (done: number, total: number, label?: string) => void,
+  signal?: AbortSignal,
+) {
+  const { ask } = await import("../gemini");
+  const { BATCH, parseMarkdown, structurePrompt, STRUCTURE_VOICE } = await import("../office/structure");
+  const { openPdf, pageText } = await import("../books/pdf");
+  const doc = await load(file.blob, file.name);
+  const chosen = pagesOf(doc, range).map(i => i + 1);
+  if (!chosen.length) throw new ToolError("That page range does not match any page of this document.");
+
+  const { pdf, close } = await openPdf(await file.blob.arrayBuffer());
+  const batches: string[] = [];
+  try {
+    for (let i = 0; i < chosen.length; i += BATCH) {
+      const group = chosen.slice(i, i + BATCH);
+      let text = "";
+      for (const n of group) text += `\n\n--- page ${n} ---\n` + (await pageText(pdf, n));
+      if (text.trim().length > 40) batches.push(text);
+      progress(Math.min(i + BATCH, chosen.length), chosen.length, "reading");
+    }
+  } finally { void close(); }
+  if (!batches.length) throw new ToolError("There are no words in this document for Lima to read. If it is a scan, use OCR first.");
+
+  const out: string[] = [];
+  for (const [i, text] of batches.entries()) {
+    progress(i, batches.length, batches.length > 1 ? `pages ${i * BATCH + 1}-${Math.min((i + 1) * BATCH, chosen.length)}` : "reading it properly");
+    out.push(await ask(structurePrompt(file.name, text.slice(0, 40_000), tablesOnly),
+      { system: STRUCTURE_VOICE, signal, maxTokens: 8000 }));
+  }
+  progress(batches.length, batches.length);
+  return parseMarkdown(out.join("\n\n"));
+}
 
 interface TextItem { str: string; transform: number[]; height?: number; hasEOL?: boolean }
 

@@ -112,6 +112,49 @@ into a shape nobody ever drew — the first thing anyone noticed about the saved
 
 The corner-placement helpers in `draw.ts` went with the dropdowns.
 
+### A document as a talk
+
+PDF to PowerPoint was a slide a page: the document cut at the page breaks, with whatever happened
+to be at the top of each page promoted to a heading. That is not a presentation, it is the document
+again in a wider box.
+
+Lima now plans the deck. It is given the words and asked for the argument: an opening, three to five
+sections that each make one point, slides of at most five short bullets, and a closing. What a
+speaker would actually say goes in the notes, in full sentences, which is where the document's own
+prose belongs. You choose roughly how long and who it is for; "a slide a page" is still there for
+when you want the pages as they are.
+
+The writer grew to match: a centred title slide, section dividers in the accent colour, bullets with
+real indent levels, and speaker notes as the separate parts a `.pptx` keeps them in — notes master,
+notes slides, content types, and a relationship each way between a slide and its notes. Notes parts
+are written only for slides that have notes.
+
+### Giving a document its shape back
+
+The same thought, carried through the rest of the conversions. A PDF records where ink went, not
+what it meant, so PDF to Word, PDF to Excel and PDF to Markdown all had to guess: a heading was a
+short line, a list was a line starting with a dash, a table was a row of words with gaps in it, and
+a paragraph was whatever lay between two blank lines — except that a paragraph in a PDF is broken
+once per line of type, often with a hyphen where a word was split.
+
+Lima now reads the pages and says what each piece was. One prompt and one parser serve all three,
+in `office/structure.ts`: Lima answers in Markdown, and the Markdown becomes headings, paragraphs,
+lists, quotations and tables. PDF to Excel asks for the tables alone and gets one sheet each, named
+from the heading above it, with figures stored as figures — a sum works on what arrives, while the
+header row stays text.
+
+The difference from the slide deck matters and is said plainly in each tool: a deck is a summary,
+but a conversion is not. Lima is told to reproduce every word and never to shorten, the pages go in
+batches of six so nothing is squeezed out by a length limit, and the limit text still says it is a
+reading of your document rather than a copy, so check what matters. The parser also mends a word
+split at a line end itself, since Lima is asked to and may not.
+
+Tables then had to become something a document can hold, so `DocBlock` gained a table kind, the
+Word writer draws it with a repeating header row, and the Study shows it as a table rather than as
+one loose line per cell. That last part was a real bug found by walking the path rather than
+trusting it: the conversion wrote a proper table, and reopening the result in the Study pulled it
+apart again, because the reader swept up each cell's paragraph on its way past.
+
 ### Typing on the page
 
 Words were placed on the page but edited in a field underneath it — and a page is often two

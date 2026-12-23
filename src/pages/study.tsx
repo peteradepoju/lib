@@ -167,11 +167,34 @@ const BLOCK_KINDS: [DocBlock["kind"], string][] = [
 
 function WordEditor({ open, setOpen }: { open: Extract<Open, { kind: "docx" }>; setOpen: (o: Open) => void }) {
   const set = (blocks: DocBlock[]) => setOpen({ ...open, blocks });
-  const change = (i: number, patch: Partial<DocBlock>) => set(open.blocks.map((b, k) => (k === i ? { ...b, ...patch } : b)));
+  // A block is one of two shapes now, and spreading a patch across a union loses that; the cast is
+  // safe because every patch here comes from a control that is only shown for the matching shape.
+  const change = (i: number, patch: Partial<DocBlock>) =>
+    set(open.blocks.map((b, k) => (k === i ? { ...b, ...patch } as DocBlock : b)));
 
   return (
     <div className="space-y-2">
-      {open.blocks.map((block, i) => (
+      {open.blocks.map((block, i) => (block.kind === "table" ? (
+        // A table is shown as it will be written. Editing a cell is the spreadsheet's job, not
+        // this one's, so it is left whole rather than flattened into lines that lose its shape.
+        <Card key={i} className="group p-2">
+          <div className="flex items-start gap-2">
+            <span className="eyebrow shrink-0 pt-1">Table</span>
+            <div className="min-w-0 flex-1 overflow-auto">
+              <table className="w-full text-[12.5px]">
+                <tbody>
+                  {block.rows.map((row, r) => (
+                    <tr key={r} className={cn(r === 0 && "font-medium")}>
+                      {row.map((cell, c) => <td key={c} className="border border-border px-1.5 py-0.5">{cell}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Icon label={`Remove table ${i + 1}`} on={() => set(open.blocks.filter((_, k) => k !== i))}><Trash2 size={13} /></Icon>
+          </div>
+        </Card>
+      ) : (
         <Card key={i} className="group flex gap-2 p-2">
           <select value={block.kind} aria-label={`What line ${i + 1} is`}
             onChange={e => change(i, { kind: e.target.value as DocBlock["kind"] })}
@@ -192,7 +215,7 @@ function WordEditor({ open, setOpen }: { open: Extract<Open, { kind: "docx" }>; 
             <Icon label={`Remove line ${i + 1}`} on={() => set(open.blocks.filter((_, k) => k !== i))}><Trash2 size={13} /></Icon>
           </div>
         </Card>
-      ))}
+      )))}
       <Button onClick={() => set([...open.blocks, { kind: "p", text: "" }])}><Plus size={14} /> Add a line</Button>
       <p className="pt-2 text-[12px] text-faint">{open.blocks.length} lines · {textFromBlocks(open.blocks).split(/\s+/).filter(Boolean).length} words</p>
     </div>

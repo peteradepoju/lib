@@ -90,3 +90,100 @@ describe("finding columns in a page of text", () => {
     expect(rowsFromText("a  b  c\nd  e")).toEqual([["a", "b", "c"], ["d", "e"]]);
   });
 });
+
+describe("a deck with sections, sub-points and notes", () => {
+  const deck = {
+    slides: [
+      { title: "Ownership and Access", body: ["What Catalyst owns"], layout: "title" as const },
+      { title: "What is covered", body: [], layout: "section" as const },
+      {
+        title: "Catalyst Materials",
+        body: ["Source code", "Client records"],
+        bullets: [{ text: "Source code", level: 0 }, { text: "Client records", level: 1 }],
+        notes: "This is the widest of the definitions.",
+        layout: "bullets" as const,
+      },
+    ],
+  };
+
+  const parts = async () => {
+    const { unzipSync } = await import("fflate");
+    return unzipSync(new Uint8Array(await writePptx(deck).arrayBuffer()));
+  };
+
+  it("comes back with every slide and its words", async () => {
+    const back = readPptx(new Uint8Array(await writePptx(deck).arrayBuffer()));
+    expect(back.slides.map(s => s.title)).toEqual(["Ownership and Access", "What is covered", "Catalyst Materials"]);
+    expect(back.slides[2].body).toEqual(["Source code", "Client records"]);
+  });
+
+  it("brings the speaker's notes back with the slide they belong to", async () => {
+    const back = readPptx(new Uint8Array(await writePptx(deck).arrayBuffer()));
+    expect(back.slides[2].notes).toBe("This is the widest of the definitions.");
+    expect(back.slides[0].notes).toBeUndefined();
+  });
+
+  it("remembers which points sat under which", async () => {
+    const back = readPptx(new Uint8Array(await writePptx(deck).arrayBuffer()));
+    expect(back.slides[2].bullets).toEqual([{ text: "Source code" }, { text: "Client records", level: 1 }]);
+  });
+
+  it("writes a notes part only for the slide that has notes", async () => {
+    const files = Object.keys(await parts());
+    expect(files).toContain("ppt/notesSlides/notesSlide3.xml");
+    expect(files).not.toContain("ppt/notesSlides/notesSlide1.xml");
+    expect(files).toContain("ppt/notesMasters/notesMaster1.xml");
+  });
+
+  it("declares every part it writes, which is what a reader checks first", async () => {
+    const files = await parts();
+    const types = new TextDecoder().decode(files["[Content_Types].xml"]);
+    for (const path of Object.keys(files)) {
+      if (!path.endsWith(".xml") || path === "[Content_Types].xml" || path.includes("_rels")) continue;
+      expect(types, path).toContain(`PartName="/${path}"`);
+    }
+  });
+
+  it("points at its notes master, and the slide points at its notes", async () => {
+    const files = await parts();
+    const read = (p: string) => new TextDecoder().decode(files[p]);
+    expect(read("ppt/presentation.xml")).toContain("<p:notesMasterIdLst>");
+    expect(read("ppt/_rels/presentation.xml.rels")).toContain("notesMasters/notesMaster1.xml");
+    expect(read("ppt/slides/_rels/slide3.xml.rels")).toContain("notesSlides/notesSlide3.xml");
+    expect(read("ppt/slides/_rels/slide1.xml.rels")).not.toContain("notesSlide");
+    // The notes part must point back at its slide, or PowerPoint cannot pair them up.
+    expect(read("ppt/notesSlides/_rels/notesSlide3.xml.rels")).toContain("../slides/slide3.xml");
+  });
+
+  it("leaves the notes master out entirely when nothing has notes", async () => {
+    const { unzipSync } = await import("fflate");
+    const plain = writePptx({ slides: [{ title: "Alone", body: ["a point"] }] });
+    const files = Object.keys(unzipSync(new Uint8Array(await plain.arrayBuffer())));
+    expect(files.some(f => f.includes("notes"))).toBe(false);
+  });
+
+  it("writes xml that is at least well formed, tag for tag", async () => {
+    // Not a schema check — but an unclosed tag is the way a hand-written part goes wrong, and it
+    // is the difference between a deck that opens and one PowerPoint calls corrupt.
+    for (const [path, bytes] of Object.entries(await parts())) {
+      if (!path.endsWith(".xml") && !path.endsWith(".rels")) continue;
+      const xml = new TextDecoder().decode(bytes);
+      const stack: string[] = [];
+      for (const [, closing, name, selfish] of xml.matchAll(/<(\/?)([A-Za-z_][\w:.-]*)[^>]*?(\/?)>/g)) {
+        if (/^<\?|^<!/.test(name)) continue;
+        if (selfish) continue;
+        if (closing) expect(stack.pop(), `${path}: </${name}>`).toBe(name);
+        else stack.push(name);
+      }
+      expect(stack, `${path}: left open`).toEqual([]);
+    }
+  });
+
+  it("gives a title slide its subtitle and a section slide nothing but its name", async () => {
+    const files = await parts();
+    const read = (p: string) => new TextDecoder().decode(files[p]);
+    expect(read("ppt/slides/slide1.xml")).toContain('type="ctrTitle"');
+    expect(read("ppt/slides/slide1.xml")).toContain("What Catalyst owns");
+    expect(read("ppt/slides/slide2.xml")).not.toContain('type="body"');
+  });
+});
