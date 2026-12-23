@@ -16,11 +16,13 @@ export function usePageCanvas(file: Blob | null, page: number, scale: number) {
   const sheet = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState(0);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  /** The page in PDF points, which is what a type size is measured in. */
+  const [points, setPoints] = useState<{ w: number; h: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!file) { setPages(0); setSize(null); return; }
+    if (!file) { setPages(0); setSize(null); setPoints(null); return; }
     let alive = true;
     let cancel: (() => void) | undefined;
     setBusy(true); setProblem(null);
@@ -32,7 +34,9 @@ export function usePageCanvas(file: Blob | null, page: number, scale: number) {
         setPages(pdf.numPages);
         const n = Math.min(Math.max(1, page), pdf.numPages);
         const p = await pdf.getPage(n);
+        // At scale 1 a pdf.js viewport is the page in points, turned the way it will be shown.
         const base = p.getViewport({ scale: 1 });
+        if (alive) setPoints({ w: base.width, h: base.height });
         const want = Math.min(900, Math.max(360, (sheet.current?.parentElement?.clientWidth ?? 700) - 8));
         const viewport = p.getViewport({ scale: (want / base.width) * scale });
         const c = canvas.current;
@@ -61,5 +65,5 @@ export function usePageCanvas(file: Blob | null, page: number, scale: number) {
     return { x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height };
   };
 
-  return { canvas, sheet, pages, size, busy, problem, where };
+  return { canvas, sheet, pages, size, points, busy, problem, where };
 }

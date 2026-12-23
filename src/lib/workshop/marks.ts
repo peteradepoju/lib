@@ -28,6 +28,62 @@ export interface Mark {
   src?: string;
   /** #rrggbb. Text and box colour; a highlight is this colour at a quarter strength. */
   colour?: string;
+  /** For text. The three families every PDF reader already has, so nothing is embedded. */
+  font?: FontName;
+  bold?: boolean;
+  italic?: boolean;
+  /** For text: where the words sit in the box, which only shows when the box is wider than them. */
+  align?: "left" | "centre" | "right";
+}
+
+/**
+ * The typefaces on offer.
+ *
+ * These are three of the fourteen a PDF reader is required to have, so choosing one adds nothing to
+ * the file and it looks the same wherever it is opened. Embedding a font of your own would mean
+ * carrying it in the document — a better-looking option and a much heavier one, and not something
+ * to do behind someone's back.
+ */
+export type FontName = "sans" | "serif" | "mono";
+
+export const FONTS: { id: FontName; label: string; css: string }[] = [
+  { id: "sans", label: "Helvetica", css: "Helvetica, Arial, sans-serif" },
+  { id: "serif", label: "Times", css: '"Times New Roman", Times, serif' },
+  { id: "mono", label: "Courier", css: '"Courier New", Courier, monospace' },
+];
+
+/**
+ * The base-14 name for a family and a weight, spelled as the PDF specification spells it.
+ *
+ * These are the names that go into the file, hyphens and all — not pdf-lib's enum keys, which look
+ * similar enough to pass a reading and are not the same strings. Times is the odd one out twice
+ * over: upright it is "Times-Roman", and its slanted face is Italic where the others are Oblique.
+ */
+export function standardFont(font: FontName = "sans", bold = false, italic = false): string {
+  const stem = { sans: "Helvetica", serif: "Times", mono: "Courier" }[font];
+  const slant = font === "serif" ? "Italic" : "Oblique";
+  const weight = `${bold ? "Bold" : ""}${italic ? slant : ""}`;
+  if (!weight) return font === "serif" ? "Times-Roman" : stem;
+  return `${stem}-${weight}`;
+}
+
+export const cssFont = (font: FontName = "sans") => FONTS.find(f => f.id === font)!.css;
+
+/**
+ * How wide a line of text will be, in points, so a box can be grown to hold it.
+ *
+ * Measured with the browser's own text metrics against the same family and weight. The browser
+ * substitutes its nearest match for a base-14 face — Arial for Helvetica, most often — so this is
+ * close rather than exact. It is used to size the outline you drag, never to place anything in the
+ * file, where pdf-lib measures with the font's real metrics.
+ */
+let ruler: CanvasRenderingContext2D | null = null;
+export function textWidth(text: string, size: number, font: FontName = "sans", bold = false, italic = false): number {
+  if (!text) return 0;
+  ruler ??= document.createElement("canvas").getContext("2d");
+  if (!ruler) return 0;
+  ruler.font = `${italic ? "italic " : ""}${bold ? "700 " : ""}${size}px ${cssFont(font)}`;
+  return ruler.measureText(text).width;
 }
 
 export const newMark = (m: Omit<Mark, "id">): Mark => ({ id: newId(), ...m });
@@ -129,10 +185,11 @@ async function embed(doc: PDFDocument, src: string, cache: Map<string, unknown>)
  */
 export async function applyMarks(doc: PDFDocument, marks: Mark[]): Promise<number> {
   if (!marks.length) return 0;
-  const { degrees, rgb, StandardFonts } = await import("@cantoo/pdf-lib");
+  const { degrees, rgb } = await import("@cantoo/pdf-lib");
   const pages = doc.getPages();
   const cache = new Map<string, unknown>();
-  let font: PDFFont | null = null;
+  // One embedded font per family-and-weight actually used, not one per mark.
+  const fonts = new Map<string, PDFFont>();
   let drawn = 0;
 
   for (const m of marks) {
@@ -155,10 +212,15 @@ export async function applyMarks(doc: PDFDocument, marks: Mark[]): Promise<numbe
         color: rgb(r, g, b), opacity: 0.35,
       });
     } else if (m.kind === "text" && m.text?.trim()) {
-      font ??= await doc.embedFont(StandardFonts.Helvetica);
+      const name = standardFont(m.font, m.bold, m.italic);
+      let font = fonts.get(name);
+      if (!font) { font = await doc.embedFont(name as never); fonts.set(name, font); }
       // The box is what was drawn on screen; the text sits on a baseline a fifth up from its foot.
       const size = Math.max(4, at.height * 0.8);
-      const foot = along(at, 0, at.height * 0.2);
+      // Alignment only shows when the box is wider than the words, which is the point of it.
+      const slack = Math.max(0, at.width - font.widthOfTextAtSize(m.text, size));
+      const indent = m.align === "right" ? slack : m.align === "centre" ? slack / 2 : 0;
+      const foot = along(at, indent, at.height * 0.2);
       page.drawText(m.text, { x: foot.x, y: foot.y, size, font, color: rgb(r, g, b), rotate: degrees(at.angle) });
     } else {
       continue;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  clamp, clampFrame, fitInside, frameOnPage, placeOnPage, readColour, readFrame, readMarks, WHOLE_PAGE, writeFrame,
+  clamp, clampFrame, cssFont, fitInside, FONTS, frameOnPage, placeOnPage, standardFont, readColour, readFrame, readMarks, WHOLE_PAGE, writeFrame,
   writeMarks, type Mark,
 } from "./marks";
 
@@ -213,5 +213,45 @@ describe("a picture keeps the shape it had on screen", () => {
   it("does not divide by zero on a picture with no size", () => {
     expect(fitInside({ x: 0, y: 0, width: 10, height: 10, angle: 0 }, { width: 0, height: 0 }))
       .toMatchObject({ width: 0, height: 0 });
+  });
+});
+
+describe("typefaces", () => {
+  it("names each face the way the PDF specification spells it", () => {
+    expect(standardFont("sans")).toBe("Helvetica");
+    expect(standardFont("sans", true)).toBe("Helvetica-Bold");
+    expect(standardFont("sans", false, true)).toBe("Helvetica-Oblique");
+    expect(standardFont("sans", true, true)).toBe("Helvetica-BoldOblique");
+    expect(standardFont("mono", true, true)).toBe("Courier-BoldOblique");
+  });
+
+  it("gets Times right, which is spelt unlike the other two", () => {
+    // Upright it is Times-Roman, not Times; and it slants to Italic, not Oblique.
+    expect(standardFont("serif")).toBe("Times-Roman");
+    expect(standardFont("serif", false, true)).toBe("Times-Italic");
+    expect(standardFont("serif", true)).toBe("Times-Bold");
+    expect(standardFont("serif", true, true)).toBe("Times-BoldItalic");
+  });
+
+  it("offers only faces that every PDF reader already has", () => {
+    // The base-14. If one of these were wrong the file would still save and then fail to open.
+    const base14 = new Set([
+      "Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique",
+      "Times-Roman", "Times-Bold", "Times-Italic", "Times-BoldItalic",
+      "Courier", "Courier-Bold", "Courier-Oblique", "Courier-BoldOblique",
+    ]);
+    for (const f of FONTS) for (const bold of [false, true]) for (const italic of [false, true]) {
+      expect(base14, `${f.id} bold=${bold} italic=${italic}`).toContain(standardFont(f.id, bold, italic));
+    }
+  });
+
+  it("falls back to Helvetica when a mark says nothing about its face", () => {
+    expect(standardFont()).toBe("Helvetica");
+    expect(cssFont()).toMatch(/Helvetica/);
+  });
+
+  it("gives each family a css stack a browser can honour", () => {
+    expect(cssFont("serif")).toMatch(/Times/);
+    expect(cssFont("mono")).toMatch(/Courier/);
   });
 });

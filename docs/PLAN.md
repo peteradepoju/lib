@@ -112,6 +112,24 @@ into a shape nobody ever drew — the first thing anyone noticed about the saved
 
 The corner-placement helpers in `draw.ts` went with the dropdowns.
 
+### Typing on the page
+
+Words were placed on the page but edited in a field underneath it — and a page is often two
+thousand pixels tall, so the field was off the bottom of the screen and clicking the words did
+nothing. You now type where they sit: dropping text leaves you already typing, double-tapping opens
+them again, Enter or Escape or touching the page elsewhere puts the pen down. The tool row moved
+above the page for the same reason.
+
+Typography is the three families every PDF reader is required to have — Helvetica, Times, Courier —
+with bold, italic, alignment, eleven colours and a size in real points. Nothing is embedded, so the
+file stays small and looks the same wherever it opens. The names that go into a file are the
+specification's own spelling, not pdf-lib's enum keys, which look similar enough to pass a reading
+and are different strings; Times is the odd one out twice (`Times-Roman` upright, and `Italic` where
+the others are `Oblique`), so all twelve combinations are checked against the base-14 list in tests.
+
+When you stop typing the box grows to hold the words, so the outline is the truth and the slack you
+can see is the slack alignment will have.
+
 ### A tab left open across a publish
 
 Most of lib arrives in pieces fetched only when first needed — the PDF machinery, qpdf, the
