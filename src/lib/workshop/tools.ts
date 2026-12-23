@@ -442,8 +442,10 @@ export const TOOLS: Tool[] = [
       // Cover them, then draw those pages again as pictures so nothing survives underneath.
       const { rgb } = await import("@cantoo/pdf-lib");
       const doc = await load(files[0].blob, files[0].name);
-      // Anything drawn by hand is covered the same way, and its page redrawn with the rest.
-      await applyMarks(doc, drawn.map(m => ({ ...m, colour: "#000000" })));
+      // Anything drawn by hand is covered the same way, and its page redrawn with the rest. The
+      // colour is yours: a redaction is black by default, but what is underneath goes either way,
+      // because the page is redrawn as a picture afterwards.
+      await applyMarks(doc, drawn);
       const touched = [...new Set([...boxes.map(b => b.page), ...drawn.map(m => m.page)])].sort((a, b) => a - b);
       const all = doc.getPages();
       for (const box of boxes) {

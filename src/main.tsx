@@ -7,6 +7,7 @@ import { pruneOldRecords } from "./lib/reading";
 import { startSync } from "./lib/sync";
 import { startLifeOs } from "./lib/lifeos";
 import { applyTheme } from "./lib/theme";
+import { markStale } from "./lib/stale";
 
 // GitHub Pages serves 404.html for deep links; it stashes the path, and this puts it back.
 try {
@@ -27,6 +28,10 @@ void loadStore().then(() => {
 });
 addEventListener("pagehide", () => { void flush(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void flush(); });
+
+// Vite tells us when a piece of the app could not be fetched. That nearly always means a new lib
+// was published while this page was open; `stale.ts` explains the rest.
+addEventListener("vite:preloadError", () => { markStale(); });
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register(import.meta.env.BASE_URL + "sw.js", { scope: import.meta.env.BASE_URL }).catch(() => {});

@@ -1,6 +1,7 @@
 import { Download, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, Card, cn } from "./ui";
+import { isStale, onStale } from "../lib/stale";
 
 // Living on a device rather than in a tab: installing, updating, and saying so when the
 // connection goes.
@@ -67,6 +68,11 @@ export function Install() {
 export function UpdateReady() {
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [stuck, setStuck] = useState(isStale());
+
+  // A page that has already failed to fetch part of itself is no longer being offered a choice:
+  // it cannot do what was asked until it is loaded again, so it says so and cannot be waved away.
+  useEffect(() => onStale(() => setStuck(true)), []);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -85,18 +91,23 @@ export function UpdateReady() {
     return () => { stop = true; };
   }, []);
 
-  if (!waiting || dismissed) return null;
+  if (!stuck && (!waiting || dismissed)) return null;
+  const use = () => {
+    waiting?.postMessage({ type: "skip-waiting" });
+    waiting?.addEventListener("statechange", () => { if (waiting.state === "activated") location.reload(); });
+    setTimeout(() => location.reload(), waiting ? 1200 : 0);
+  };
   return (
     <div className="safe-bottom fixed inset-x-0 bottom-0 z-50 flex justify-center p-4 lg:bottom-4">
       <Card className="fade-up flex max-w-md items-center gap-3 p-3 shadow-float">
-        <RefreshCw size={16} className="shrink-0 text-accent" />
-        <p className="min-w-0 flex-1 text-[13px]">A newer lib is ready.</p>
-        <Button size="sm" variant="primary" onClick={() => {
-          waiting.postMessage({ type: "skip-waiting" });
-          waiting.addEventListener("statechange", () => { if (waiting.state === "activated") location.reload(); });
-          setTimeout(() => location.reload(), 1200);
-        }}>Use it</Button>
-        <button onClick={() => setDismissed(true)} aria-label="Not now" className="shrink-0 text-faint hover:text-fg"><X size={14} /></button>
+        <RefreshCw size={16} className={cn("shrink-0", stuck ? "text-danger" : "text-accent")} />
+        <p className="min-w-0 flex-1 text-[13px]">
+          {stuck ? "lib was updated while this page was open. Load it again to carry on." : "A newer lib is ready."}
+        </p>
+        <Button size="sm" variant="primary" onClick={use}>{stuck ? "Load it" : "Use it"}</Button>
+        {!stuck && (
+          <button onClick={() => setDismissed(true)} aria-label="Not now" className="shrink-0 text-faint hover:text-fg"><X size={14} /></button>
+        )}
       </Card>
     </div>
   );

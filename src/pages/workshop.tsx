@@ -6,6 +6,7 @@ import { newId, type Book } from "../lib/model";
 import { create, useColl } from "../lib/store";
 import { addBookFile, bookFile } from "../lib/sync";
 import { GROUPS, ToolError, type InFile, type OutFile, type Option, type Tool } from "../lib/workshop/types";
+import { looksStale, markStale, STALE_MESSAGE } from "../lib/stale";
 import { TOOLS, toolById, toolsIn } from "../lib/workshop/tools";
 import { size } from "../lib/format";
 import { Button, Card, PageTitle, Progress, SectionTitle, cn, toast } from "../components/ui";
@@ -117,7 +118,8 @@ function Bench({ tool, onBack }: { tool: Tool; onBack: () => void }) {
       setOut(result);
       toast.success(`${tool.name} done`, result.message);
     } catch (e) {
-      setProblem(e instanceof ToolError ? e.message : (e as Error).message || "That did not work.");
+      if (looksStale(e)) { markStale(); setProblem(STALE_MESSAGE); }
+      else setProblem(e instanceof ToolError ? e.message : (e as Error).message || "That did not work.");
     } finally { setBusy(false); setAt(null); }
   };
 

@@ -5,11 +5,28 @@ const CACHE = `lib-${VERSION}`;
 const BASE = new URL(self.registration.scope).pathname;
 const CORE = __FILES__;
 
+// One file at a time, not addAll: addAll is all-or-nothing, so a single file that fails to fetch
+// would leave the app with no saved copy at all and no sign that anything had gone wrong.
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(f => BASE + f))));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(
+    CORE.map(f => c.add(new Request(BASE + f, { cache: "reload" })).catch(() => {})),
+  )));
 });
+
+// The previous build's files are kept, not swept away.
+//
+// A build names each piece of the app after its contents, and most pieces are only fetched when
+// first needed. A tab that was opened before this build therefore still expects the *old* names,
+// and the server no longer has them — so clearing the old cache the moment a new worker takes over
+// is what breaks a page someone left open, at the exact moment they ask it to do something.
+// Keeping one generation back costs a few hundred kilobytes and keeps that page working.
+const GENERATIONS = 2;
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith("lib-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => {
+    const mine = keys.filter(k => k.startsWith("lib-")).sort();
+    const keep = new Set([CACHE, ...mine.slice(-GENERATIONS)]);
+    return Promise.all(mine.filter(k => !keep.has(k)).map(k => caches.delete(k)));
+  }).then(() => self.clients.claim()));
 });
 // Servers vary their answers by Accept-Encoding and by Origin (GitHub Pages sends
 // "Vary: Accept-Encoding"), and a cache lookup honours Vary by default — so a file that is plainly
@@ -29,6 +46,8 @@ self.addEventListener("fetch", e => {
   // character maps and fonts are not precached (there are hundreds); they are kept the first time
   // a book actually needs one, which is what makes that book open offline afterwards.
   const keepable = url.pathname.includes("/assets/") || url.pathname.includes("/pdfjs/");
+  // `caches.match` looks through every cache we hold, this build's and the one before it, which is
+  // what lets a page opened before the last publish still find the pieces it was built with.
   e.respondWith(look(e.request).then(hit => hit || fetch(e.request).then(r => {
     if (r.ok && keepable) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return r;

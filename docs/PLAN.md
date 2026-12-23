@@ -112,6 +112,21 @@ into a shape nobody ever drew — the first thing anyone noticed about the saved
 
 The corner-placement helpers in `draw.ts` went with the dropdowns.
 
+### A tab left open across a publish
+
+Most of lib arrives in pieces fetched only when first needed — the PDF machinery, qpdf, the
+spreadsheet engine — and each piece is named after its contents, so a new build renames them all and
+GitHub Pages stops serving the old names. A tab open across a publish therefore worked perfectly
+until it reached for a piece it had not loaded yet, and then said *Failed to fetch dynamically
+imported module*, which tells a reader nothing and reads like a broken file.
+
+Two things were wrong. The service worker deleted the previous build's files the moment a new worker
+activated, so the one copy that could have saved that page was thrown away; it now keeps one
+generation back, and `caches.match` searches every cache it holds. And nothing recognised the
+failure: `lib/stale.ts` does, the Workshop says it in words, and the update banner stops being a
+polite offer and becomes *Load it again*, with no way to wave it off, because by then the page
+genuinely cannot do what was asked.
+
 **The six Office conversions** (PDF↔Word, PDF↔PowerPoint, PDF↔Excel) — the only place where having
 no server costs real fidelity. Fast path: mammoth / SheetJS / a pptx renderer going in, and
 `docx` / SheetJS / `pptxgenjs` coming out; recognisable, but fonts, complex tables, charts and

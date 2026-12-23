@@ -16,7 +16,15 @@ import { SignaturePadInline } from "./signature-pad";
  * in the file whatever the zoom.
  */
 
-const COLOURS = ["#111111", "#c62828", "#1565c0", "#2e7d32", "#f9a825"];
+/**
+ * Black first, because a redaction is black unless you want it otherwise, and white last, because
+ * covering something on a white page with white is occasionally exactly what is wanted.
+ */
+const COLOURS = [
+  ["#000000", "black"], ["#4a4a4a", "grey"], ["#c62828", "red"], ["#ef6c00", "orange"],
+  ["#f9a825", "yellow"], ["#2e7d32", "green"], ["#0f766e", "teal"], ["#1565c0", "blue"],
+  ["#6a1b9a", "purple"], ["#8d6e63", "brown"], ["#ffffff", "white"],
+] as const;
 
 interface Tool { kind: MarkKind; label: string; icon: typeof Type }
 /** The marks you drop by tapping the page. A picture and a signature come from their own controls. */
@@ -64,7 +72,7 @@ export function PageEditor({
     const { w, h } = shape[adding];
     const m = clamp(newMark({
       page, kind: adding, x: at.x - w / 2, y: at.y - h / 2, w, h,
-      colour: adding === "highlight" ? "#f9a825" : "#111111",
+      colour: adding === "highlight" ? "#f9a825" : "#000000",
       ...(adding === "text" ? { text: "Type here" } : {}),
     }));
     setMarks([...marks, m]);
@@ -202,10 +210,10 @@ export function PageEditor({
             <input value={chosen.text ?? ""} onChange={e => change(chosen.id, { text: e.target.value })}
               aria-label="What it says" placeholder="What it says" className="field min-w-32 flex-1" />
           )}
-          {chosen.kind !== "image" && COLOURS.map(c => (
-            <button key={c} type="button" onClick={() => change(chosen.id, { colour: c })} aria-label={`Colour ${c}`}
+          {chosen.kind !== "image" && COLOURS.map(([c, name]) => (
+            <button key={c} type="button" onClick={() => change(chosen.id, { colour: c })} aria-label={name} title={name}
               style={{ background: c }}
-              className={cn("size-5 rounded-full border", chosen.colour === c ? "border-accent ring-2 ring-accent/40" : "border-border")} />
+              className={cn("size-5 rounded-full border", chosen.colour === c ? "border-accent ring-2 ring-accent/40" : "border-border-strong")} />
           ))}
           <button type="button" onClick={() => change(chosen.id, { page: Math.max(1, chosen.page - 1) })}
             disabled={chosen.page <= 1} className="text-[12px] text-muted hover:text-fg disabled:opacity-40">← page</button>
