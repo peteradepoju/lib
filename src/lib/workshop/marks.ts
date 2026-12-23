@@ -71,6 +71,38 @@ export function placeOnPage(
   }
 }
 
+/**
+ * A point inside a placed drawing, in page coordinates: `dx` along its width and `dy` down from its
+ * top, measured in the drawing's own frame so that it follows the drawing when the page is turned.
+ */
+function along(
+  at: { x: number; y: number; angle: number },
+  dx: number,
+  dy: number,
+): { x: number; y: number } {
+  const rad = (at.angle * Math.PI) / 180;
+  return { x: at.x + dx * Math.cos(rad) - dy * Math.sin(rad), y: at.y + dx * Math.sin(rad) + dy * Math.cos(rad) };
+}
+
+/**
+ * The picture, fitted inside the box it was placed in and centred, keeping its own proportions.
+ *
+ * This is what the editor's `object-contain` does on screen, and so what the person saw while they
+ * were dragging the thing about. Filling the box instead stretches a signature into a shape nobody
+ * ever drew — which is exactly the difference people notice between the app and the saved file.
+ */
+export function fitInside(
+  at: { x: number; y: number; width: number; height: number; angle: number },
+  image: { width: number; height: number },
+): { x: number; y: number; width: number; height: number } {
+  // A picture with no size divides to infinity rather than to zero, so rule it out before dividing.
+  const fit = image.width > 0 && image.height > 0
+    ? Math.min(at.width / image.width, at.height / image.height)
+    : 0;
+  const width = image.width * fit, height = image.height * fit;
+  return { ...along(at, (at.width - width) / 2, (at.height - height) / 2), width, height };
+}
+
 /** #rrggbb to the 0–1 triple pdf-lib wants. Anything unreadable comes back black rather than throwing. */
 export function readColour(hex = "#000000"): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -112,9 +144,9 @@ export async function applyMarks(doc: PDFDocument, marks: Mark[]): Promise<numbe
     const [r, g, b] = readColour(m.colour);
 
     if (m.kind === "image" && m.src) {
-      page.drawImage(await embed(doc, m.src, cache) as never, {
-        x: at.x, y: at.y, width: at.width, height: at.height, rotate: degrees(at.angle),
-      });
+      const image = await embed(doc, m.src, cache) as { width: number; height: number };
+      const box = fitInside(at, image);
+      page.drawImage(image as never, { ...box, rotate: degrees(at.angle) });
     } else if (m.kind === "box") {
       page.drawRectangle({ x: at.x, y: at.y, width: at.width, height: at.height, rotate: degrees(at.angle), color: rgb(r, g, b) });
     } else if (m.kind === "highlight") {
@@ -126,12 +158,7 @@ export async function applyMarks(doc: PDFDocument, marks: Mark[]): Promise<numbe
       font ??= await doc.embedFont(StandardFonts.Helvetica);
       // The box is what was drawn on screen; the text sits on a baseline a fifth up from its foot.
       const size = Math.max(4, at.height * 0.8);
-      const lift = at.height * 0.2;
-      const along = (dx: number, dy: number) => {
-        const rad = (at.angle * Math.PI) / 180;
-        return { x: at.x + dx * Math.cos(rad) - dy * Math.sin(rad), y: at.y + dx * Math.sin(rad) + dy * Math.cos(rad) };
-      };
-      const foot = along(0, lift);
+      const foot = along(at, 0, at.height * 0.2);
       page.drawText(m.text, { x: foot.x, y: foot.y, size, font, color: rgb(r, g, b), rotate: degrees(at.angle) });
     } else {
       continue;

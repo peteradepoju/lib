@@ -105,6 +105,11 @@ Crop also now measures from the page's **crop box** rather than its media box. T
 renders and so what the frame was drawn over; a page cropped once already does not start at the
 corner of the sheet, and the old code quietly assumed it did.
 
+A picture is fitted inside the box it was placed in and centred, keeping its own proportions, which
+is what the editor's `object-contain` does on screen. Filling the box instead stretched a signature
+into a shape nobody ever drew — the first thing anyone noticed about the saved file, and the reason
+`fitInside` exists rather than a line of arithmetic inside the drawing loop.
+
 The corner-placement helpers in `draw.ts` went with the dropdowns.
 
 **The six Office conversions** (PDF↔Word, PDF↔PowerPoint, PDF↔Excel) — the only place where having

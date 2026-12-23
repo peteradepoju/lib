@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  clamp, clampFrame, frameOnPage, placeOnPage, readColour, readFrame, readMarks, WHOLE_PAGE, writeFrame,
+  clamp, clampFrame, fitInside, frameOnPage, placeOnPage, readColour, readFrame, readMarks, WHOLE_PAGE, writeFrame,
   writeMarks, type Mark,
 } from "./marks";
 
@@ -169,5 +169,49 @@ describe("the part of a page to keep", () => {
     expect(readFrame("")).toBeNull();
     expect(readFrame("{oh dear")).toBeNull();
     expect(readFrame('{"x":1}')).toBeNull();
+  });
+});
+
+describe("a picture keeps the shape it had on screen", () => {
+  // A signature pad is 640x160 — four to one. Dropped into a box of any other shape, the picture
+  // must keep its own proportions, not take the box's, because the editor shows it that way.
+  const pad = { width: 640, height: 160 };
+
+  it("fits a wide picture into a tall box without stretching it", () => {
+    const at = { x: 100, y: 200, width: 300, height: 300, angle: 0 };
+    const got = fitInside(at, pad);
+    expect(got.width / got.height).toBeCloseTo(4);
+    expect(got.width).toBe(300);          // as wide as the box allows
+    expect(got.height).toBe(75);
+    expect(got.x).toBe(100);              // and centred in what is left
+    expect(got.y).toBe(200 + (300 - 75) / 2);
+  });
+
+  it("fits a wide picture into a wider box without stretching it", () => {
+    const got = fitInside({ x: 0, y: 0, width: 800, height: 100, angle: 0 }, pad);
+    expect(got.width / got.height).toBeCloseTo(4);
+    expect(got.height).toBe(100);         // as tall as the box allows
+    expect(got.x).toBe((800 - 400) / 2);
+  });
+
+  it("fills a box of its own shape exactly, with nothing left over", () => {
+    expect(fitInside({ x: 10, y: 20, width: 320, height: 80, angle: 0 }, pad))
+      .toEqual({ x: 10, y: 20, width: 320, height: 80 });
+  });
+
+  it("centres it along the box as the page is turned, not along the page", () => {
+    // At a quarter turn the box's own width runs up the page, so the slack moves with it.
+    const at = { x: 500, y: 100, width: 300, height: 300, angle: 90 };
+    const got = fitInside(at, pad);
+    expect(got.width).toBe(300);
+    expect(got.height).toBe(75);
+    // Offset of (0, 112.5) in the box's frame, turned a quarter: x drops by 112.5, y unchanged.
+    expect(got.x).toBeCloseTo(500 - 112.5);
+    expect(got.y).toBeCloseTo(100);
+  });
+
+  it("does not divide by zero on a picture with no size", () => {
+    expect(fitInside({ x: 0, y: 0, width: 10, height: 10, angle: 0 }, { width: 0, height: 0 }))
+      .toMatchObject({ width: 0, height: 0 });
   });
 });
