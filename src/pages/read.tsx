@@ -112,6 +112,7 @@ function Loader({ book, quiet, startPage }: { book: Book; quiet: boolean; startP
           <p className="mx-auto mt-1.5 max-w-sm text-[13.5px] text-muted">
             {state.error}{state.needsDrive && !g.account ? " Connect your Drive and it will come down." : state.needsDrive ? " Check your connection and try again." : ""}
           </p>
+          {g.error && <p className="mx-auto mt-1.5 max-w-sm text-[12.5px] text-danger">{g.error}</p>}
           <div className="mt-4 flex justify-center gap-2">
             {state.needsDrive && !g.account && <Button variant="primary" onClick={() => void connect()}>Connect Drive</Button>}
             <Link to="/catalogue"><Button>Back to the Catalogue</Button></Link>

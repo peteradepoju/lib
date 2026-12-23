@@ -8,12 +8,13 @@ import {
   readBackup, restoreBackup, whatIsHere,
 } from "../lib/backup";
 import { PAGE_CHOICES } from "../lib/daily";
-import { connect, signOut, useGoogle } from "../lib/google";
+import { connect, loadGis, signOut, useGoogle } from "../lib/google";
 import { folderUrl } from "../lib/drive";
 import { setSettings, useColl, useSettings } from "../lib/store";
 import { forgetSyncMeta, syncNow, useSync } from "../lib/sync";
 import { size } from "../lib/format";
 import { Install } from "../components/install";
+import { GoogleClient } from "../components/google-client";
 import { LimaKey } from "../components/lima-key";
 import { Button, Card, PageTitle, SectionTitle, cn, toast, useConfirm } from "../components/ui";
 
@@ -30,6 +31,9 @@ export function Office() {
   const backupInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => { void whatIsHere().then(setHere); }, [books.length]);
+  // Fetch Google's script now, so the Connect tap opens its window straight away. Waiting for a
+  // network fetch inside the tap is how a browser decides the window is a pop-up and blocks it.
+  useEffect(() => { void loadGis().catch(() => {}); }, []);
 
   const bringIn = async (file: File) => {
     setRestoring(true);
@@ -70,6 +74,8 @@ export function Office() {
       <PageTitle sub="Admin and settings">Office</PageTitle>
 
       <SectionTitle>Google</SectionTitle>
+      {/* Without a client ID, Connect can only ever fail — so the field comes before the button. */}
+      <div className="mb-3"><GoogleClient /></div>
       <Card className="mb-6 divide-y divide-border">
         <div className="p-4">
           {g.account ? (

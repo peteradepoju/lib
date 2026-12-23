@@ -1,7 +1,8 @@
 import { BookPlus, Cloud, Search, Upload } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
 import { addPaperBook, ImportError, importBook, sectionTree } from "../lib/actions";
-import { connect, useGoogle } from "../lib/google";
+import { connect, loadGis, useGoogle } from "../lib/google";
 import { SHELVES, type Book, type Shelf } from "../lib/model";
 import { useColl } from "../lib/store";
 import { Button, Card, Empty, Modal, ModalHeader, PageTitle, Pill, Progress, toast } from "../components/ui";
@@ -15,6 +16,9 @@ interface Job { name: string; label: string; progress: number; error?: string }
 export function Catalogue() {
   const books = useColl("books");
   const g = useGoogle();
+  // Google's script, fetched while the banner is on screen rather than inside the tap, which is
+  // what makes a browser treat its window as a pop-up and block it.
+  useEffect(() => { if (!g.account) void loadGis().catch(() => {}); }, [g.account]);
   const [shelf, setShelf] = useState<Shelf>("active");
   const [section, setSection] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -82,7 +86,15 @@ export function Catalogue() {
           <Cloud size={18} className="shrink-0 text-accent" />
           <div className="min-w-0 flex-1">
             <p className="text-[13.5px] font-medium">Your library lives in your own Drive</p>
-            <p className="mt-0.5 text-[12.5px] text-muted">Books go into a <span className="font-mono text-[11.5px]">Library</span> folder you can open yourself. Until you connect, they stay on this device only.</p>
+            {/* A tap that cannot work has to say so here. Sending the reason to the Office, where it was
+                the only place it showed, left this button looking simply broken. */}
+            {g.error ? (
+              <p className="mt-0.5 text-[12.5px] text-danger">
+                {g.error} <Link to="/office" className="text-accent hover:underline">Open the Office</Link>.
+              </p>
+            ) : (
+              <p className="mt-0.5 text-[12.5px] text-muted">Books go into a <span className="font-mono text-[11.5px]">Library</span> folder you can open yourself. Until you connect, they stay on this device only.</p>
+            )}
           </div>
           <Button variant="primary" onClick={() => void connect()} disabled={g.busy}>{g.busy ? "Connecting…" : "Connect Drive"}</Button>
         </Card>
