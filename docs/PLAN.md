@@ -17,7 +17,7 @@ no server).
 | **Sign-in** | Google Identity Services token flow, in the browser. No refresh token, no server. |
 | **AI** | "Lima", the Library Assistant. The user's own Gemini key, called from the device. |
 | **Look** | Cormorant Garamond + Jost, paper and ink, hairline borders, no heavy shadows |
-| **Office conversions** | Fast JavaScript converters by default; LibreOffice-WASM as an opt-in per device (~300 MB, cached) for exact fidelity |
+| **Office conversions** | JavaScript converters in the browser. The LibreOffice-WASM opt-in was dropped: no npm package of it could be verified, and a ~300 MB download could not be tested honestly |
 
 ## The rooms
 
@@ -82,16 +82,21 @@ PDF to Markdown · AI Summarizer · Translate · PDF Forms · Edit PDF
 no server costs real fidelity. Fast path: mammoth / SheetJS / a pptx renderer going in, and
 `docx` / SheetJS / `pptxgenjs` coming out; recognisable, but fonts, complex tables, charts and
 SmartArt drift, and reconstructing editable layout out of a PDF is guesswork. Exact path:
-LibreOffice-WASM, opt-in per device.
+JavaScript, in the browser. See the note in the table above on LibreOffice-WASM.
 
 ## Office editing (the Study)
 
-- **Excel** — SheetJS round-trips xlsx faithfully for data; HyperFormula for formulas. Charts and
-  pivot tables display but are not editable.
-- **Word** — read in, edit in TipTap, write back with `docx`. Tracked changes, comments and exotic
-  section layouts do not survive the round trip; lib warns on open when a file contains them.
-- **PowerPoint** — slides render, text/images/shapes editable, saves back. Animations, transitions,
-  SmartArt and embedded media do not round-trip.
+What was planned here is not quite what was built; this records what runs.
+
+- **Excel** — reader and writer written here on `fflate`, not SheetJS: the build SheetJS publishes
+  to npm is years behind and carries a known prototype-pollution hole, and these are files other
+  people made. HyperFormula works out the formulas. Charts and pivot tables do not survive.
+- **Word** — `mammoth` reads, a block editor edits, `docx` writes. Tracked changes, comments,
+  footnotes and headers/footers do not survive the round trip, and lib says so before you start,
+  not after you save. (TipTap was planned and not used; the block editor is smaller and enough.)
+- **PowerPoint** — reader and writer written here as well, for the same reason: `pptxgenjs` pulls in
+  a vulnerable `image-size`. Title and body text edit and save. Animations, transitions, SmartArt
+  and embedded media do not round-trip.
 
 ## Open questions
 
@@ -102,6 +107,17 @@ LibreOffice-WASM, opt-in per device.
 
 ## Defaults taken
 
-Existing Selah and Lumen books imported with highlights and progress · Lumen's Library left alone
-until lib works, then removed in its own change · "Send a highlight to Selah's Saved" and "make a
-task in Cadence" kept · reading reminders as Google Calendar events.
+Lumen's Library left alone until lib works, then removed in its own change · "Send a highlight to
+Selah's Saved" and "make a task in Cadence" kept · reading reminders as Google Calendar events.
+
+## Still open
+
+Three things were agreed and are not built. They are listed here rather than quietly dropped.
+
+- **Importing Selah's and Lumen's books with their highlights and progress.** You add the files
+  yourself and start from page one. Reading what another app wrote means reaching into its storage,
+  and nothing was built to do it.
+- **Free classics**, above: never attempted, and Gutendex could not be reached to settle the CORS
+  question (522 from here, 503 from Gutenberg itself).
+- **Removing Lumen's Library section.** lib works now, so this is due. It is a change to Lumen, not
+  to lib.

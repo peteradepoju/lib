@@ -148,8 +148,6 @@ export interface Settings {
   yearGoal: number;
   /** Lima's model, and whether she may read whole books rather than just the open page. */
   limaModel: string;
-  /** Opt in, per device: download LibreOffice (about 300 MB, kept afterwards) for exact conversions. */
-  officeEngine: "fast" | "exact";
   /** Keep at most this many megabytes of books on this device; the rest live in Reserve Storage. */
   deviceBudgetMb: number;
   deleted?: boolean;
@@ -163,7 +161,6 @@ export const DEFAULT_SETTINGS: Settings = {
   remindOn: false,
   yearGoal: 12,
   limaModel: "gemini-2.5-flash",
-  officeEngine: "fast",
   deviceBudgetMb: 2048,
 };
 

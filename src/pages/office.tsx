@@ -200,12 +200,16 @@ export function Office() {
       </Card>
 
       <SectionTitle>Documents</SectionTitle>
-      <Card className="mb-6 divide-y divide-border">
-        <Row label="Office conversions" value={s.officeEngine === "exact" ? "Exact (LibreOffice)" : "Fast"} />
+      {/* This was a setting with two choices until the Study was built. Only one of them was ever
+          real, and a switch that does nothing is worse than no switch, so it says what happens. */}
+      <Card className="mb-6 p-4">
+        <p className="text-[13px] text-muted">
+          The Workshop and the Study convert documents here in your browser, in JavaScript. Nothing is
+          uploaded, which is the point, and it costs some fidelity: layout survives, but fonts fall back
+          to standard ones, and charts, pivot tables, animations and SmartArt are not carried across.
+          Each tool says what it cannot carry before you start it.
+        </p>
       </Card>
-      <p className="mb-8 text-[12.5px] text-muted">
-        That one comes alive with the Workshop and the Study.
-      </p>
 
       <SectionTitle>Clearing out</SectionTitle>
       <Card className="mb-6 p-4">
@@ -233,10 +237,6 @@ export function Office() {
       </Card>
     </>
   );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return <div className="flex items-center gap-3 px-4 py-3 text-[13.5px]"><span className="min-w-0 flex-1 text-muted">{label}</span><span className="tabular">{value}</span></div>;
 }
 
 function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void }) {
