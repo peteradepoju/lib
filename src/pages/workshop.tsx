@@ -11,6 +11,7 @@ import { size } from "../lib/format";
 import { Button, Card, PageTitle, Progress, SectionTitle, cn, toast } from "../components/ui";
 import { SignatureCanvas } from "../components/workshop/signature-pad";
 import { PageEditor } from "../components/workshop/page-editor";
+import { CropFrame } from "../components/workshop/crop-frame";
 import type { MarkKind } from "../lib/workshop/marks";
 import { Cover } from "../components/cover";
 
@@ -249,6 +250,14 @@ function Field({ option, value, onChange, file }: { option: Option; value: strin
           <PageEditor file={file?.blob ?? null} value={value} onChange={onChange}
             only={option.choices?.length ? option.choices.map(([k]) => k as MarkKind) : undefined} />
         </div>
+      </div>
+    );
+  }
+  if (option.kind === "frame") {
+    return (
+      <div className="px-4 py-3">
+        <span className="eyebrow">{option.label}</span>
+        <div className="mt-2"><CropFrame file={file?.blob ?? null} value={value} onChange={onChange} /></div>
       </div>
     );
   }

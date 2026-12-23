@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { clamp, placeOnPage, readColour, readMarks, writeMarks, type Mark } from "./marks";
+import {
+  clamp, clampFrame, frameOnPage, placeOnPage, readColour, readFrame, readMarks, WHOLE_PAGE, writeFrame,
+  writeMarks, type Mark,
+} from "./marks";
 
 const mark = (over: Partial<Mark> = {}): Mark =>
   ({ id: "m", page: 1, kind: "box", x: 0, y: 0, w: 0.5, h: 0.25, ...over });
@@ -119,5 +122,52 @@ describe("marks travelling as an option's text", () => {
   });
   it("drops an entry that is not a mark rather than failing the lot", () => {
     expect(readMarks('[{"page":1,"kind":"box"},null,{"nope":true}]')).toHaveLength(1);
+  });
+});
+
+describe("the part of a page to keep", () => {
+  const view = { x: 0, y: 0, width: W, height: H };
+
+  it("keeps the whole page when the frame is the whole page", () => {
+    expect(frameOnPage(WHOLE_PAGE, view)).toEqual({ x: 0, y: 0, width: W, height: H });
+  });
+
+  it("agrees with where a mark of the same shape would land", () => {
+    // The two are separate pieces of arithmetic over the same idea, so they must not drift apart:
+    // the box a frame keeps is the box a mark of the same shape covers.
+    const shape = { x: 0.18, y: 0.07, w: 0.44, h: 0.31 };
+    for (const r of [0, 90, 180, 270]) {
+      const asMark = covers(placeOnPage(shape, W, H, r));
+      const asFrame = frameOnPage(shape, view, r);
+      expect({
+        x: Math.round(asFrame.x), y: Math.round(asFrame.y),
+        w: Math.round(asFrame.width), h: Math.round(asFrame.height),
+      }).toEqual(asMark);
+    }
+  });
+
+  it("trims from the top of the page as seen, not the bottom", () => {
+    // The top tenth taken off: PDF measures up, so what is left starts at the bottom and stops short.
+    const at = frameOnPage({ x: 0, y: 0.1, w: 1, h: 0.9 }, view);
+    expect(at).toEqual({ x: 0, y: 0, width: W, height: 720 });
+  });
+
+  it("starts from where a page already cropped once begins, not from zero", () => {
+    const offset = { x: 50, y: 30, width: 400, height: 600 };
+    const at = frameOnPage({ x: 0.25, y: 0.5, w: 0.5, h: 0.5 }, offset);
+    expect(at).toEqual({ x: 50 + 100, y: 30, width: 200, height: 300 });
+  });
+
+  it("will not let the frame be dragged off the page or shut to nothing", () => {
+    expect(clampFrame({ x: 1.4, y: -0.2, w: 0.5, h: 0.5 })).toMatchObject({ x: 0.5, y: 0 });
+    expect(clampFrame({ x: 0, y: 0, w: 0, h: 0 }).w).toBeGreaterThan(0);
+  });
+
+  it("travels as an option's text, and an empty option means no frame yet", () => {
+    const f = { x: 0.1, y: 0.2, w: 0.3, h: 0.4 };
+    expect(readFrame(writeFrame(f))).toEqual(f);
+    expect(readFrame("")).toBeNull();
+    expect(readFrame("{oh dear")).toBeNull();
+    expect(readFrame('{"x":1}')).toBeNull();
   });
 });

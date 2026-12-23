@@ -150,3 +150,67 @@ export const readMarks = (value: string): Mark[] => {
   } catch { return []; }
 };
 export const writeMarks = (marks: Mark[]) => (marks.length ? JSON.stringify(marks) : "");
+
+/**
+ * The part of a page to keep: one rectangle, in the same fractions-of-the-displayed-page terms as
+ * a mark. Cropping has no rotation of its own — a crop box is always square to the page — so it
+ * needs the axis-aligned box the frame covers rather than a corner and an angle.
+ */
+export interface Frame { x: number; y: number; w: number; h: number }
+
+export const WHOLE_PAGE: Frame = { x: 0, y: 0, w: 1, h: 1 };
+
+/** Keeps a frame on its page, and wide enough to leave something behind. */
+export function clampFrame(f: Frame): Frame {
+  const w = Math.min(1, Math.max(0.02, f.w));
+  const h = Math.min(1, Math.max(0.02, f.h));
+  return { w, h, x: Math.min(1 - w, Math.max(0, f.x)), y: Math.min(1 - h, Math.max(0, f.y)) };
+}
+
+/**
+ * The frame in the page's own coordinates: where to put the crop box.
+ *
+ * `view` is the page as a reader sees it before any rotation — for a PDF that is its crop box,
+ * which is what a viewer renders and so what the frame was drawn over, and which is not always the
+ * whole media box. Offsets matter: a page already cropped once starts somewhere other than zero.
+ */
+export function frameOnPage(
+  f: Frame,
+  view: { x: number; y: number; width: number; height: number },
+  rotation = 0,
+): { x: number; y: number; width: number; height: number } {
+  const { width: W, height: H } = view;
+  const r = ((Math.round(rotation / 90) * 90) % 360 + 360) % 360;
+  // Each case is the inverse of the display mapping `placeOnPage` uses, with the corners sorted so
+  // the result reads low-to-high whichever way round the turn put them.
+  const span = (a: number, b: number) => ({ from: Math.min(a, b), to: Math.max(a, b) });
+  let ux: { from: number; to: number }, uy: { from: number; to: number };
+  switch (r) {
+    case 90:
+      ux = span(f.y * W, (f.y + f.h) * W);
+      uy = span(f.x * H, (f.x + f.w) * H);
+      break;
+    case 180:
+      ux = span(W - f.x * W, W - (f.x + f.w) * W);
+      uy = span(f.y * H, (f.y + f.h) * H);
+      break;
+    case 270:
+      ux = span(W - f.y * W, W - (f.y + f.h) * W);
+      uy = span(H - f.x * H, H - (f.x + f.w) * H);
+      break;
+    default:
+      ux = span(f.x * W, (f.x + f.w) * W);
+      uy = span(H - f.y * H, H - (f.y + f.h) * H);
+  }
+  return { x: view.x + ux.from, y: view.y + uy.from, width: ux.to - ux.from, height: uy.to - uy.from };
+}
+
+/** A frame travels as a tool's option the same way marks do. */
+export const readFrame = (value: string): Frame | null => {
+  if (!value.trim()) return null;
+  try {
+    const f = JSON.parse(value);
+    return f && ["x", "y", "w", "h"].every(k => typeof f[k] === "number") ? clampFrame(f) : null;
+  } catch { return null; }
+};
+export const writeFrame = (f: Frame) => JSON.stringify(clampFrame(f));

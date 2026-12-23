@@ -21,11 +21,12 @@ export interface Option {
   id: string;
   label: string;
   /**
-   * The last four are drawn by the runner rather than being a plain box: a pad to sign on, a
-   * picture to choose, the fields of whatever form the chosen PDF turns out to hold, and `place` —
-   * the document itself, open, with the marks you put on it wherever you want them.
+   * The last five are drawn by the runner rather than being a plain box: a pad to sign on, a
+   * picture to choose, the fields of whatever form the chosen PDF turns out to hold, `place` — the
+   * document itself, open, with the marks you put on it wherever you want them — and `frame`, the
+   * same document with a frame you drag around the part to keep.
    */
-  kind: "text" | "number" | "select" | "toggle" | "pages" | "signature" | "file" | "form" | "place";
+  kind: "text" | "number" | "select" | "toggle" | "pages" | "signature" | "file" | "form" | "place" | "frame";
   /** For select. For `place`, which kinds of mark the tool allows; all of them when left out. */
   choices?: [string, string][];
   placeholder?: string;

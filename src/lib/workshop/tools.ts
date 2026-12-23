@@ -7,7 +7,7 @@ import { named, ToolError, type Tool } from "./types";
 import { load, pagesOf, picturesToPdf, renderPages, save, take, turn } from "./pdf-ops";
 import { boxesForTerm, type Box } from "./draw";
 import { compareAsMarkdown, comparePages } from "./compare";
-import { applyMarks, readMarks } from "./marks";
+import { applyMarks, frameOnPage, readFrame, readMarks } from "./marks";
 import { size } from "../format";
 import { describeRange } from "../print";
 
@@ -130,25 +130,31 @@ export const TOOLS: Tool[] = [
   },
   {
     id: "crop", name: "Crop PDF", group: "organise", icon: Crop, accepts: "pdf",
-    blurb: "Trim the margins off, by as much as you say.",
+    blurb: "Open it and draw a frame around the part to keep.",
+    limit: "Cropping hides what is outside the frame rather than deleting it; a determined reader can set it back. To be rid of something for good, use Redact.",
     options: [
-      { id: "mm", label: "Trim from each edge (mm)", kind: "number", value: "10", min: 0, max: 100 },
+      { id: "frame", label: "The part to keep", kind: "frame", value: "" },
       { id: "pages", label: "Pages", kind: "pages", value: "", hint: PAGE_HINT },
     ],
     async run({ files, options }) {
+      const frame = readFrame(options.frame);
+      if (!frame) throw new ToolError("Drag the frame around the part you want to keep.");
+      if (frame.w > 0.999 && frame.h > 0.999) throw new ToolError("That frame is the whole page, so there is nothing to trim.");
       const doc = await load(files[0].blob, files[0].name);
       const chosen = new Set(pagesOf(doc, options.pages));
-      const pts = (Number(options.mm) || 0) * 2.834645; // a millimetre in PostScript points
       let done = 0;
       doc.getPages().forEach((page, i) => {
         if (!chosen.has(i)) return;
-        const { x, y, width, height } = page.getMediaBox();
-        const w = width - pts * 2, h = height - pts * 2;
-        if (w <= 10 || h <= 10) throw new ToolError("That would trim the whole page away. Try a smaller amount.");
-        page.setCropBox(x + pts, y + pts, w, h);
+        // The frame was drawn over the page as a reader sees it, which is its crop box, not its
+        // media box: a page cropped once already starts somewhere other than the corner of the sheet.
+        const view = page.getCropBox();
+        const at = frameOnPage(frame, view, page.getRotation().angle);
+        if (at.width <= 10 || at.height <= 10) throw new ToolError("That leaves too little of the page. Try a larger frame.");
+        page.setCropBox(at.x, at.y, at.width, at.height);
         done++;
       });
-      return { files: [{ name: named(files[0].name, "cropped"), blob: await save(doc) }], message: `${done} pages trimmed.` };
+      if (!done) throw new ToolError("That page range does not match any page of this document.");
+      return { files: [{ name: named(files[0].name, "cropped"), blob: await save(doc) }], message: `${done} page${done === 1 ? "" : "s"} trimmed.` };
     },
   },
 

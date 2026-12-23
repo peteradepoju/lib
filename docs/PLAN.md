@@ -80,7 +80,8 @@ PDF to Markdown · AI Summarizer · Translate · PDF Forms · Edit PDF
 
 ### Putting things on a page by hand
 
-Sign, Edit PDF and Redact used to ask *where* with a dropdown: bottom right, middling, the middle.
+Sign, Edit PDF, Redact and Crop used to ask *where* with a dropdown or a number of millimetres:
+bottom right, middling, the middle, trim 10mm from each edge.
 That is a way of describing a placement to a program, not a way of placing anything. They now open
 the document instead: the page is in front of you, and you tap where a mark goes, drag it, resize
 it by its corner, and move it between pages.
@@ -92,11 +93,19 @@ something around. `lib/workshop/marks.ts` is the single place where that becomes
 PDF's own co-ordinates — bottom-left origin, and a rotation the viewer applies before you ever see
 the page. Its tests cover all four rotations, because the arithmetic is where this goes wrong.
 
-The runner learnt one new option kind, `place`, so a tool opts into the canvas by declaring it, the
-way every other tool declares its settings. Sign allows a signature only; Redact allows black
-blocks only, and now works with nothing typed at all — draw over what should go; Edit PDF allows
-text, pictures, highlights and blocks. The corner-placement helpers in `draw.ts` went with the
-dropdowns.
+The runner learnt two new option kinds, so a tool opts into a canvas by declaring one, the way every
+other tool declares its settings. `place` is the mark canvas: Sign allows a signature only; Redact
+allows black blocks only, and now works with nothing typed at all — draw over what should go; Edit
+PDF allows text, pictures, highlights and blocks. `frame` is Crop's: one rectangle you drag by any
+of its eight grips, with everything outside it dimmed, because asking someone to measure a page they
+cannot see and trust the arithmetic was the same mistake in a different hat. Both draw the page
+through one `usePageCanvas`, so a mark and a crop frame sit over exactly the same picture of it.
+
+Crop also now measures from the page's **crop box** rather than its media box. That is what a viewer
+renders and so what the frame was drawn over; a page cropped once already does not start at the
+corner of the sheet, and the old code quietly assumed it did.
+
+The corner-placement helpers in `draw.ts` went with the dropdowns.
 
 **The six Office conversions** (PDF↔Word, PDF↔PowerPoint, PDF↔Excel) — the only place where having
 no server costs real fidelity. Fast path: mammoth / SheetJS / a pptx renderer going in, and

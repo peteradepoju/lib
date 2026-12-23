@@ -2,7 +2,7 @@ import {
   ChevronLeft, ChevronRight, Highlighter, Image as ImageIcon, PenLine, Square, Trash2, Type, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { openPdf } from "../../lib/books/pdf";
+import { usePageCanvas } from "./page-canvas";
 import { clamp, newMark, readMarks, writeMarks, type Mark, type MarkKind } from "../../lib/workshop/marks";
 import { Button, cn } from "../ui";
 import { SignaturePadInline } from "./signature-pad";
@@ -38,68 +38,20 @@ export function PageEditor({
   const marks = readMarks(value);
   const setMarks = (next: Mark[]) => onChange(writeMarks(next));
 
-  const [pages, setPages] = useState(0);
   const [page, setPage] = useState(1);
   const [scale, setScale] = useState(1);
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState<MarkKind | null>(null);
   const [signing, setSigning] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const sheet = useRef<HTMLDivElement>(null);
+  const { canvas, sheet, pages, size, busy, problem, where } = usePageCanvas(file, page, scale);
   const drag = useRef<{ id: string; mode: "move" | "size"; ox: number; oy: number; start: Mark } | null>(null);
   const kinds = TOOLS.filter(t => !only || only.includes(t.kind));
-
-  // Draw the page. Re-run on every page or zoom change; pdf.js is opened fresh each time rather
-  // than held, because a Workshop file is swapped out from under this more often than not.
-  useEffect(() => {
-    if (!file) { setPages(0); setSize(null); return; }
-    let alive = true;
-    let cancel: (() => void) | undefined;
-    setBusy(true); setProblem(null);
-    void (async () => {
-      try {
-        const { pdf, close } = await openPdf(await file.arrayBuffer());
-        cancel = () => void close();
-        if (!alive) return void close();
-        setPages(pdf.numPages);
-        const n = Math.min(Math.max(1, page), pdf.numPages);
-        const p = await pdf.getPage(n);
-        const base = p.getViewport({ scale: 1 });
-        const want = Math.min(900, Math.max(360, (sheet.current?.parentElement?.clientWidth ?? 700) - 8));
-        const viewport = p.getViewport({ scale: (want / base.width) * scale });
-        const c = canvas.current;
-        if (!c || !alive) return void close();
-        c.width = Math.round(viewport.width);
-        c.height = Math.round(viewport.height);
-        const ctx = c.getContext("2d")!;
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, c.width, c.height);
-        await p.render({ canvas: c, viewport }).promise;
-        if (alive) setSize({ w: c.width, h: c.height });
-      } catch (e) {
-        if (alive) setProblem((e as Error).message || "This file could not be opened.");
-      } finally {
-        if (alive) setBusy(false);
-        cancel?.();
-      }
-    })();
-    return () => { alive = false; cancel?.(); };
-  }, [file, page, scale]);
 
   useEffect(() => { if (page > pages && pages) setPage(pages); }, [pages, page]);
 
   const here = marks.filter(m => m.page === page);
   const chosen = marks.find(m => m.id === picked) ?? null;
-
-  const where = (e: { clientX: number; clientY: number }) => {
-    const box = sheet.current?.getBoundingClientRect();
-    if (!box) return { x: 0, y: 0 };
-    return { x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height };
-  };
 
   /** A tap on the page with a tool chosen drops a new mark there, centred on the tap. */
   const drop = (e: React.PointerEvent) => {
